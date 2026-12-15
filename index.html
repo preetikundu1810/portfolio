@@ -685,6 +685,13 @@ section{position:relative;z-index:1}
   position:relative;overflow:hidden;
   background:#141210;
   order:-1;
+  /* A grid item with an aspect-ratio is NOT stretched across its column by
+     default: the spec treats justify-self:normal as start for it. Chrome
+     stretches anyway, but Safari sizes the panel from its height, which left
+     the artwork filling only half the card. Width is set explicitly so the
+     panel always spans the card and aspect-ratio only decides the height. */
+  width:100%;
+  justify-self:stretch;
   /* the art is 1.45-1.50; a 3:2 box crops far less than the old 1.87 */
   aspect-ratio:3/2;
   height:auto;
