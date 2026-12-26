@@ -128,8 +128,11 @@ body{background:#faf6f0;color:#1a1714;font-family:'DM Sans',sans-serif;font-size
    Promoted, the opacity is a compositor property: no raster at all, and it can
    never be partly applied. */
 #tr-scrim{position:absolute;inset:0;z-index:2;background:#141110;pointer-events:none}
-#tr-ext{z-index:3;display:block}
-#tr-car{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:2}
+/* visible so the look-around never uncovers the edge of the plate */
+#tr-ext{z-index:3;display:block;overflow:visible}
+/* overflow visible: at the platform the plate is drawn at .64, and the slice crop
+   would otherwise take the top and bottom off it inside the doorway */
+#tr-car{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:2;overflow:visible}
 
 /* the country outside — wide enough that it still covers the window after the
    full travel, and built from repeating gradients so it tiles seamlessly */
@@ -3021,6 +3024,9 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
         <div class="tr-haze"></div>
       </div>
       <svg id="tr-car" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+        <defs><linearGradient id="trFloor" x1="0" y1="0" x2="1" y2="0"><stop offset=".05" stop-color="#c0bda5"/><stop offset=".24" stop-color="#f0e2c5"/><stop offset=".46" stop-color="#e7d9bb"/><stop offset=".68" stop-color="#c3c0a8"/><stop offset=".9" stop-color="#b2b69c"/></linearGradient>
+        <linearGradient id="trFloorV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".26" stop-color="#fff"/></linearGradient>
+        <mask id="trFloorIn" maskUnits="userSpaceOnUse" x="318" y="862" width="918" height="190"><rect x="318" y="862" width="918" height="190" fill="url(#trFloorV)"/></mask></defs>
         <!-- The painted carriage interior, used as-is rather than redrawn. It is
              positioned so the centre window sits on (800,410) — the point the
              camera's transform-origin already pivots around — so the existing
@@ -3029,6 +3035,9 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
         <image href="assets/img/fc-train-hi-0bb3919e.webp"
                x="-422" y="-89" width="2189" height="1094"
                preserveAspectRatio="xMidYMid meet"/>
+        <!-- carries the cabin floor down over the plate's own platform edge, which
+             would otherwise show inside the doorway partway through the approach -->
+        <rect x="318" y="862" width="918" height="190" fill="url(#trFloor)" mask="url(#trFloorIn)"/>
         <!-- the line on the glass: part of the plate, so it scales and
              pivots with the window instead of floating over it -->
         <g id="tr-cap" opacity="0" text-anchor="middle">
@@ -3042,274 +3051,91 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
       <div id="tr-scrim"></div>
       <svg id="tr-ext" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMin slice">
         <defs>
-          <!-- Painted daylight. Every soft edge here is a gradient falloff, never a
-               blur filter: the whole plate is scaled every frame during the dolly,
-               and a filter would force an offscreen repaint on each one. -->
-          <linearGradient id="teSky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#6ea1d6"/><stop offset=".36" stop-color="#8fbce4"/>
-            <stop offset=".72" stop-color="#c3dcef"/><stop offset="1" stop-color="#e7eff0"/>
-          </linearGradient>
-          <radialGradient id="teCloud" cx=".5" cy=".56" r=".5">
-            <stop offset="0" stop-color="#fff" stop-opacity="1"/>
-            <stop offset=".58" stop-color="#fff" stop-opacity=".88"/>
-            <stop offset=".84" stop-color="#fff" stop-opacity=".34"/>
-            <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-          </radialGradient>
-          <radialGradient id="teCloudLo" cx=".5" cy=".38" r=".55">
-            <stop offset=".45" stop-color="#aec8e0" stop-opacity="0"/>
-            <stop offset=".8" stop-color="#a8c3de" stop-opacity=".34"/>
-            <stop offset="1" stop-color="#a8c3de" stop-opacity="0"/>
-          </radialGradient>
-          <!-- carriage: warm cream, lit from above, shading into the skirt -->
-          <linearGradient id="teBody" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#fdfbf4"/><stop offset=".14" stop-color="#f8f3e7"/>
-            <stop offset=".52" stop-color="#f3ecdd"/><stop offset=".85" stop-color="#e9e1ce"/>
-            <stop offset="1" stop-color="#ded5bf"/>
-          </linearGradient>
-          <linearGradient id="teRoof" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#e9e3d4"/><stop offset=".5" stop-color="#fdfbf5"/>
-            <stop offset="1" stop-color="#f2ece0"/>
-          </linearGradient>
-          <!-- ambient occlusion where the roof overhangs the body -->
-          <linearGradient id="teEave" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#9d9179" stop-opacity=".30"/>
-            <stop offset="1" stop-color="#9d9179" stop-opacity="0"/>
-          </linearGradient>
-          <linearGradient id="teSkirt" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#a8997e" stop-opacity="0"/>
-            <stop offset="1" stop-color="#8d8069" stop-opacity=".26"/>
-          </linearGradient>
-          <linearGradient id="teGlass" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#3d6fb4"/><stop offset=".5" stop-color="#5d8dcb"/>
-            <stop offset="1" stop-color="#9dc0e2"/>
-          </linearGradient>
-          <!-- the diagonal sheen across glazing, soft on both edges -->
-          <linearGradient id="teSheen" x1="0" y1="0" x2="1" y2="1">
-            <stop offset=".1" stop-color="#fff" stop-opacity="0"/>
-            <stop offset=".34" stop-color="#fff" stop-opacity=".22"/>
-            <stop offset=".5" stop-color="#fff" stop-opacity=".06"/>
-            <stop offset=".66" stop-color="#fff" stop-opacity=".16"/>
-            <stop offset=".9" stop-color="#fff" stop-opacity="0"/>
-          </linearGradient>
-          <linearGradient id="teStripe" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#a9cf86"/><stop offset=".45" stop-color="#93c169"/>
-            <stop offset="1" stop-color="#7fae59"/>
-          </linearGradient>
-          <linearGradient id="teUnder" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#6b6253"/><stop offset=".45" stop-color="#554d41"/>
-            <stop offset="1" stop-color="#413a31"/>
-          </linearGradient>
-          <linearGradient id="teBogie" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#5d554a"/><stop offset="1" stop-color="#3b352d"/>
-          </linearGradient>
-          <linearGradient id="tePlat" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#e6dfd0"/><stop offset=".35" stop-color="#d8cfbc"/>
-            <stop offset="1" stop-color="#b8ae99"/>
-          </linearGradient>
-          <linearGradient id="teChrome2" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#a1937c"/><stop offset=".4" stop-color="#f6f1e7"/>
-            <stop offset="1" stop-color="#af9f86"/>
-          </linearGradient>
-          <!-- contact shadow under the carriage, soft-edged both ways -->
-          <radialGradient id="teGroundShade" cx=".5" cy=".5" r=".5">
-            <stop offset="0" stop-color="#3b332a" stop-opacity=".42"/>
-            <stop offset=".6" stop-color="#3b332a" stop-opacity=".22"/>
-            <stop offset="1" stop-color="#3b332a" stop-opacity="0"/>
-          </radialGradient>
-          <radialGradient id="teDoorGlow" cx=".5" cy=".5" r=".5">
-            <stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/>
-          </radialGradient>
-          <linearGradient id="teRail" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#b9b2a4"/><stop offset=".35" stop-color="#8d8579"/>
-            <stop offset="1" stop-color="#5d574c"/>
-          </linearGradient>
-          <linearGradient id="teTyre" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#4a4339"/><stop offset=".5" stop-color="#332e27"/>
-            <stop offset="1" stop-color="#211d18"/>
-          </linearGradient>
-          <linearGradient id="teBed" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#6f6658"/><stop offset=".45" stop-color="#8c8374"/>
-            <stop offset="1" stop-color="#9a9182"/>
-          </linearGradient>
-          <linearGradient id="teBallast" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#9a9182"/><stop offset="1" stop-color="#7d7568"/>
-          </linearGradient>
-          <!-- one bogie, drawn about its leading axle; the trailing axle is +146 -->
-          <g id="teTruck">
-            <rect x="-54" y="-46" width="254" height="40" rx="9" fill="url(#teBogie)"/>
-            <rect x="-54" y="-46" width="254" height="5" rx="2.5" fill="rgba(255,255,255,.16)"/>
-            <rect x="-54" y="-46" width="254" height="40" rx="9" fill="none" stroke="rgba(38,33,27,.55)" stroke-width="2"/>
-            <g fill="#4f4739">
-              <rect x="-22" y="-62" width="44" height="26" rx="6"/>
-              <rect x="124" y="-62" width="44" height="26" rx="6"/>
-            </g>
-            <g stroke="#9c9384" stroke-width="3" stroke-linecap="round" opacity=".85">
-              <path d="M-16 -56h32M-16 -49h32M-16 -42h32"/>
-              <path d="M130 -56h32M130 -49h32M130 -42h32"/>
-            </g>
-            <rect x="46" y="-34" width="54" height="28" rx="7" fill="#57503f"/>
-            <rect x="46" y="-34" width="54" height="28" rx="7" fill="none" stroke="rgba(38,33,27,.5)" stroke-width="1.8"/>
-            <rect x="0" y="-5" width="146" height="10" fill="#3c362d"/>
-            <g>
-              <circle cx="0" cy="0" r="34" fill="url(#teTyre)"/>
-              <circle cx="146" cy="0" r="34" fill="url(#teTyre)"/>
-              <circle cx="0" cy="0" r="34" fill="none" stroke="rgba(28,24,19,.75)" stroke-width="2.4"/>
-              <circle cx="146" cy="0" r="34" fill="none" stroke="rgba(28,24,19,.75)" stroke-width="2.4"/>
-              <circle cx="0" cy="0" r="26" fill="none" stroke="rgba(226,216,198,.22)" stroke-width="2.2"/>
-              <circle cx="146" cy="0" r="26" fill="none" stroke="rgba(226,216,198,.22)" stroke-width="2.2"/>
-              <circle cx="0" cy="0" r="19" fill="#4b443a"/><circle cx="146" cy="0" r="19" fill="#4b443a"/>
-              <circle cx="0" cy="0" r="9" fill="#8c8374"/><circle cx="146" cy="0" r="9" fill="#8c8374"/>
-              <circle cx="0" cy="0" r="9" fill="none" stroke="rgba(38,33,27,.5)" stroke-width="1.6"/>
-              <circle cx="146" cy="0" r="9" fill="none" stroke="rgba(38,33,27,.5)" stroke-width="1.6"/>
-            </g>
-          </g>
-          <clipPath id="teW1"><rect x="40" y="256" width="230" height="176" rx="16"/></clipPath>
-          <clipPath id="teW2"><rect x="300" y="256" width="230" height="176" rx="16"/></clipPath>
-          <clipPath id="teW3"><rect x="1070" y="256" width="230" height="176" rx="16"/></clipPath>
-          <clipPath id="teW4"><rect x="1330" y="256" width="230" height="176" rx="16"/></clipPath>
+          <!-- One sun, high and to the left. Every soft edge is a gradient falloff,
+               never a blur filter: this plate re-renders on each frame of the dolly.
+               Scale is about 230 units to the metre: a 1.3 x 2.15 m door, sill level
+               with the platform. -->
+          <linearGradient id="teBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d8d2"/><stop offset="0.05" stop-color="#f3f0e8"/><stop offset="0.17" stop-color="#faf7ef"/><stop offset="0.4" stop-color="#f2ede1"/><stop offset="0.66" stop-color="#e4dccb"/><stop offset="0.8" stop-color="#d5cbb7"/><stop offset="0.93" stop-color="#c3b8a2"/><stop offset="1" stop-color="#a89c87"/></linearGradient>
+          <linearGradient id="teRoof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#aeb6bb"/><stop offset="0.16" stop-color="#d5d9da"/><stop offset="0.42" stop-color="#c3c5c3"/><stop offset="0.78" stop-color="#a19f98"/><stop offset="1" stop-color="#7f7b72"/></linearGradient>
+          <linearGradient id="teStripe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fbd66"/><stop offset="0.3" stop-color="#84b25c"/><stop offset="1" stop-color="#668f45"/></linearGradient>
+          <linearGradient id="teSkirt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bdb29d"/><stop offset="0.5" stop-color="#a3977f"/><stop offset="1" stop-color="#6e6453"/></linearGradient>
+          <linearGradient id="teGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#54718a"/><stop offset="0.28" stop-color="#3c5363"/><stop offset="0.62" stop-color="#2b3a43"/><stop offset="1" stop-color="#212c33"/></linearGradient>
+          <linearGradient id="teSeal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2123"/><stop offset="1" stop-color="#33352f"/></linearGradient>
+          <linearGradient id="teSteelV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9e8e3"/><stop offset="0.45" stop-color="#b9b6ad"/><stop offset="1" stop-color="#7d786d"/></linearGradient>
+          <linearGradient id="teSteelH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d877a"/><stop offset="0.32" stop-color="#f4f1ea"/><stop offset="0.55" stop-color="#cdc7ba"/><stop offset="1" stop-color="#7f7869"/></linearGradient>
+          <linearGradient id="teShR" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2d261c" stop-opacity="0.42"/><stop offset="0.35" stop-color="#2d261c" stop-opacity="0.18"/><stop offset="1" stop-color="#2d261c" stop-opacity="0"/></linearGradient>
+          <linearGradient id="teShL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2d261c" stop-opacity="0"/><stop offset="1" stop-color="#2d261c" stop-opacity="0.22"/></linearGradient>
+          <linearGradient id="teShD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d261c" stop-opacity="0.46"/><stop offset="0.4" stop-color="#2d261c" stop-opacity="0.16"/><stop offset="1" stop-color="#2d261c" stop-opacity="0"/></linearGradient>
+          <linearGradient id="teShU" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d261c" stop-opacity="0"/><stop offset="1" stop-color="#2d261c" stop-opacity="0.5"/></linearGradient>
+          <linearGradient id="teHead" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f0d0a" stop-opacity="0.62"/><stop offset="0.45" stop-color="#0f0d0a" stop-opacity="0.22"/><stop offset="1" stop-color="#0f0d0a" stop-opacity="0"/></linearGradient>
+          <linearGradient id="teJambL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6f6757"/><stop offset="0.7" stop-color="#8e8573"/><stop offset="1" stop-color="#5d5648"/></linearGradient>
+          <linearGradient id="teJambR" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a39a87"/><stop offset="0.35" stop-color="#ded6c5"/><stop offset="1" stop-color="#b7ad99"/></linearGradient>
+          <linearGradient id="tePlat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f897d"/><stop offset="0.1" stop-color="#b3ada0"/><stop offset="0.4" stop-color="#c9c3b6"/><stop offset="1" stop-color="#d6d1c5"/></linearGradient>
+          <linearGradient id="teSun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3d2" stop-opacity="0"/><stop offset="1" stop-color="#fff3d2" stop-opacity="0.36"/></linearGradient>
+          <linearGradient id="teSheen" x1="0" y1="0" x2="1" y2="0.75"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.22" stop-color="#fff" stop-opacity="0.2"/><stop offset="0.36" stop-color="#fff" stop-opacity="0.05"/><stop offset="0.44" stop-color="#fff" stop-opacity="0.13"/><stop offset="0.56" stop-color="#fff" stop-opacity="0"/></linearGradient>
+          <linearGradient id="teTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.34"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+          <radialGradient id="teSpot" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fffdf4" stop-opacity=".55"/><stop offset="1" stop-color="#fffdf4" stop-opacity="0"/></radialGradient>
+          <radialGradient id="teLamp" cx=".38" cy=".32" r=".7"><stop offset="0" stop-color="#ffd9a0"/><stop offset=".5" stop-color="#d98a35"/><stop offset="1" stop-color="#7c4512"/></radialGradient>
+          <pattern id="teLed" width="3.2" height="3.2" patternUnits="userSpaceOnUse"><circle cx="1.6" cy="1.6" r="1.15" fill="#a9d67c"/></pattern>
+          <pattern id="teLedOff" width="3.2" height="3.2" patternUnits="userSpaceOnUse"><circle cx="1.6" cy="1.6" r=".9" fill="#fff" fill-opacity=".055"/></pattern>
+          <clipPath id="teW1"><rect x="40" y="330" width="404" height="172" rx="15"/></clipPath>
+          <clipPath id="teW2"><rect x="1156" y="330" width="404" height="172" rx="15"/></clipPath>
+          <clipPath id="teWl"><rect x="27" y="50" width="92" height="222" rx="13"/></clipPath>
+          <clipPath id="tePlatClip"><rect x="-60" y="812" width="1720" height="238"/></clipPath>
           <!-- only the doorway is cut out; everything else is solid -->
-          <mask id="teDoor">
-            <rect width="1600" height="1000" fill="#fff"/>
-            <rect x="690" y="296" width="220" height="494" rx="14" fill="#000"/>
+          <mask id="teDoor" maskUnits="userSpaceOnUse" x="-60" y="-90" width="1720" height="1140">
+            <rect x="-60" y="-90" width="1720" height="1140" fill="#fff"/>
+            <rect x="650" y="296" width="300" height="494" rx="12" fill="#000"/>
           </mask>
         </defs>
 
         <g mask="url(#teDoor)">
-         <!-- the carriage sits 64 units lower than the plate origin so there is
-            real sky above it for the scroll hint; the sky rect is extended past
-            the top to cover the gap that shift opens up -->
-         <rect x="0" y="-90" width="1600" height="1090" fill="url(#teSky)"/>
-         <g transform="translate(0,64)">
-          <image href="assets/img/tr-clouds-93f133d6.webp" x="0" y="-78" width="1600" height="232"
-                 preserveAspectRatio="xMidYMid slice" opacity=".96"/>
-          <rect x="0" y="196" width="1600" height="10" fill="rgba(26,23,20,.10)"/>
-          <g stroke="rgba(26,23,20,.14)" stroke-width="6">
-            <path d="M120 206v42"/><path d="M700 206v26"/><path d="M1480 206v42"/>
-          </g>
-
-          <!-- carriage: roof, body, sage livery stripe -->
-          <rect x="-60" y="150" width="1720" height="56" rx="26" fill="url(#teRoof)"/>
-          <rect x="-60" y="200" width="1720" height="548" fill="url(#teBody)"/>
-          <rect x="-60" y="200" width="1720" height="34" fill="url(#teEave)"/>
-          <rect x="-60" y="560" width="1720" height="188" fill="url(#teSkirt)"/>
-          <rect x="-60" y="200" width="1720" height="2.5" fill="rgba(112,99,80,.34)"/>
-          <rect x="-60" y="204" width="1720" height="3" fill="rgba(255,255,255,.5)"/>
-          <rect x="-60" y="630" width="1720" height="42" fill="url(#teStripe)"/>
-          <rect x="-60" y="630" width="1720" height="4" fill="rgba(255,255,255,.34)"/>
-          <rect x="-60" y="669" width="1720" height="3" fill="rgba(70,86,48,.30)"/>
-
-          <!-- window row, skipping the doorway -->
-          <g>
-            <rect x="40" y="256" width="230" height="176" rx="16" fill="url(#teGlass)"/>
-            <rect x="300" y="256" width="230" height="176" rx="16" fill="url(#teGlass)"/>
-            <rect x="1070" y="256" width="230" height="176" rx="16" fill="url(#teGlass)"/>
-            <rect x="1330" y="256" width="230" height="176" rx="16" fill="url(#teGlass)"/>
-          </g>
-          <g opacity=".85">
-            <g clip-path="url(#teW1)"><image href="assets/img/tr-clouds-93f133d6.webp" x="-150" y="250" width="1100" height="190" preserveAspectRatio="xMidYMid slice"/></g>
-            <g clip-path="url(#teW2)"><image href="assets/img/tr-clouds-93f133d6.webp" x="180" y="252" width="1100" height="190" preserveAspectRatio="xMidYMid slice"/></g>
-            <g clip-path="url(#teW3)"><image href="assets/img/tr-clouds-93f133d6.webp" x="700" y="248" width="1100" height="190" preserveAspectRatio="xMidYMid slice"/></g>
-            <g clip-path="url(#teW4)"><image href="assets/img/tr-clouds-93f133d6.webp" x="1010" y="254" width="1100" height="190" preserveAspectRatio="xMidYMid slice"/></g>
-          </g>
-          <g fill="url(#teSheen)">
-            <rect x="40" y="256" width="230" height="176" rx="16"/>
-            <rect x="300" y="256" width="230" height="176" rx="16"/>
-            <rect x="1070" y="256" width="230" height="176" rx="16"/>
-            <rect x="1330" y="256" width="230" height="176" rx="16"/>
-          </g>
-          <!-- frame: warm rubber seal, a lit top edge and a shaded sill -->
-          <g fill="none" stroke="#ddd0b8" stroke-width="12">
-            <rect x="40" y="256" width="230" height="176" rx="16"/>
-            <rect x="300" y="256" width="230" height="176" rx="16"/>
-            <rect x="1070" y="256" width="230" height="176" rx="16"/>
-            <rect x="1330" y="256" width="230" height="176" rx="16"/>
-          </g>
-          <g fill="none" stroke="rgba(126,112,92,.34)" stroke-width="2">
-            <rect x="34" y="250" width="242" height="188" rx="19"/>
-            <rect x="294" y="250" width="242" height="188" rx="19"/>
-            <rect x="1064" y="250" width="242" height="188" rx="19"/>
-            <rect x="1324" y="250" width="242" height="188" rx="19"/>
-          </g>
-          <g fill="rgba(255,255,255,.55)">
-            <rect x="46" y="250" width="218" height="3" rx="1.5"/><rect x="306" y="250" width="218" height="3" rx="1.5"/>
-            <rect x="1076" y="250" width="218" height="3" rx="1.5"/><rect x="1336" y="250" width="218" height="3" rx="1.5"/>
-          </g>
-          <g fill="rgba(120,106,86,.22)">
-            <rect x="40" y="436" width="230" height="4" rx="2"/><rect x="300" y="436" width="230" height="4" rx="2"/>
-            <rect x="1070" y="436" width="230" height="4" rx="2"/><rect x="1330" y="436" width="230" height="4" rx="2"/>
-          </g>
-
-          <!-- destination board above the door -->
-          <rect x="704" y="176" width="192" height="44" rx="7" fill="#2a2721"/>
-          <rect x="704" y="176" width="192" height="12" rx="6" fill="rgba(255,255,255,.07)"/>
-          <rect x="716" y="192" width="120" height="8" rx="4" fill="#9ccb72" opacity=".9"/>
-          <rect x="716" y="204" width="84" height="6" rx="3" fill="rgba(250,246,240,.5)"/>
-
-          <!-- doorway surround, recessed and framed -->
-          <rect x="662" y="216" width="276" height="524" rx="20" fill="#e7dccb"/>
-          <rect x="674" y="224" width="252" height="508" rx="16" fill="#d3c5ae"/>
-          <rect x="674" y="224" width="252" height="26" rx="13" fill="rgba(120,106,86,.20)"/>
-          <rect x="678" y="228" width="5" height="500" fill="rgba(255,255,255,.6)"/>
-          <rect x="917" y="228" width="5" height="500" fill="rgba(112,99,80,.24)"/>
-          <rect x="662" y="216" width="276" height="524" rx="20" fill="none" stroke="rgba(126,112,92,.32)" stroke-width="2"/>
-          <!-- the two retracted door leaves, tucked either side -->
-          <rect x="640" y="228" width="26" height="500" rx="8" fill="url(#teBody)" stroke="rgba(126,112,92,.30)" stroke-width="1.6"/>
-          <rect x="934" y="228" width="26" height="500" rx="8" fill="url(#teBody)" stroke="rgba(126,112,92,.30)" stroke-width="1.6"/>
-          <rect x="646" y="404" width="13" height="110" rx="6.5" fill="url(#teChrome2)"/>
-          <rect x="941" y="404" width="13" height="110" rx="6.5" fill="url(#teChrome2)"/>
-
-          <!-- underframe, then ground, track and bogies. Ground is laid before the
-               trucks so the running gear reads in full instead of sinking into it. -->
-          <rect x="-60" y="748" width="1720" height="60" fill="url(#teUnder)"/>
-          <rect x="-60" y="748" width="1720" height="4" fill="rgba(255,255,255,.14)"/>
-          <rect x="0" y="806" width="1600" height="194" fill="url(#tePlat)"/>
-          <rect x="0" y="806" width="1600" height="62" fill="url(#teBed)"/>
-          <rect x="0" y="852" width="1600" height="40" fill="url(#teBallast)" opacity=".55"/>
-          <g fill="rgba(74,67,57,.30)">
-            <rect x="20" y="876" width="66" height="13" rx="3"/><rect x="126" y="876" width="66" height="13" rx="3"/>
-            <rect x="232" y="876" width="66" height="13" rx="3"/><rect x="338" y="876" width="66" height="13" rx="3"/>
-            <rect x="444" y="876" width="66" height="13" rx="3"/><rect x="550" y="876" width="66" height="13" rx="3"/>
-            <rect x="656" y="876" width="66" height="13" rx="3"/><rect x="762" y="876" width="66" height="13" rx="3"/>
-            <rect x="868" y="876" width="66" height="13" rx="3"/><rect x="974" y="876" width="66" height="13" rx="3"/>
-            <rect x="1080" y="876" width="66" height="13" rx="3"/><rect x="1186" y="876" width="66" height="13" rx="3"/>
-            <rect x="1292" y="876" width="66" height="13" rx="3"/><rect x="1398" y="876" width="66" height="13" rx="3"/>
-            <rect x="1504" y="876" width="66" height="13" rx="3"/>
-          </g>
-          <rect x="0" y="862" width="1600" height="12" fill="url(#teRail)"/>
-          <rect x="0" y="862" width="1600" height="3" fill="rgba(255,255,255,.42)"/>
-          <rect x="0" y="872" width="1600" height="3" fill="rgba(46,41,34,.34)"/>
-          <ellipse cx="800" cy="872" rx="880" ry="26" fill="url(#teGroundShade)"/>
-          <use href="#teTruck" x="262" y="836"/>
-          <use href="#teTruck" x="1202" y="836"/>
-          <!-- the step up into the carriage, and the platform safety line -->
-          <!-- ── line pass ──────────────────────────────────────────────────
-               Delicate warm outlines laid over the soft fills. This, not the
-               shading, is what reads as hand-drawn rather than vector-flat. -->
-          <g fill="none" stroke="#8a7a62" stroke-opacity=".42" stroke-width="2.4" stroke-linecap="round">
-            <path d="M-60 150h1720"/>
-            <path d="M-60 206h1720"/>
-            <path d="M-60 748h1720"/>
-            <path d="M-60 630h1720"/><path d="M-60 672h1720"/>
-          </g>
-          <!-- roof ribs, catching the light from above -->
-          <g stroke="#fff" stroke-opacity=".5" stroke-width="2">
-            <path d="M300 156v44"/><path d="M700 154v46"/><path d="M1100 156v44"/>
-          </g>
-          <g fill="none" stroke="#7d6e58" stroke-opacity=".34" stroke-width="2">
-            <rect x="704" y="176" width="192" height="44" rx="7"/>
-          </g>
-          <rect x="668" y="726" width="264" height="26" rx="6" fill="#c9baa2"/>
-          <rect x="668" y="726" width="264" height="26" rx="6" fill="none" stroke="#8a7a62" stroke-opacity=".38" stroke-width="2"/>
-          <rect x="668" y="726" width="264" height="5" rx="2.5" fill="rgba(255,255,255,.62)"/>
-          <g fill="#93c169" opacity=".5">
-            <rect x="60" y="906" width="120" height="12" rx="6"/><rect x="220" y="906" width="120" height="12" rx="6"/>
-            <rect x="380" y="906" width="120" height="12" rx="6"/><rect x="1100" y="906" width="120" height="12" rx="6"/>
-            <rect x="1260" y="906" width="120" height="12" rx="6"/><rect x="1420" y="906" width="120" height="12" rx="6"/>
-          </g>
-         </g>
+          <!-- sky: rendered cloud, lit from the upper left like everything below it -->
+          <image href="assets/img/tr-sky-aa34b023.webp" x="-60" y="-90" width="1720" height="360" preserveAspectRatio="none"/>
+          <!-- roof: a curved shell falling away from the viewer, with its equipment pods -->
+          <rect x="150" y="197" width="250" height="24" rx="5" fill="#9b9d9a"/><rect x="150" y="197" width="250" height="4" rx="2" fill="#d3d8d9"/><rect x="360" y="201" width="40" height="20" fill="rgba(40,36,28,.22)"/><rect x="168" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="181" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="194" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="207" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="220" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="233" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="246" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="259" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="272" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/>
+          <rect x="1200" y="197" width="250" height="24" rx="5" fill="#9b9d9a"/><rect x="1200" y="197" width="250" height="4" rx="2" fill="#d3d8d9"/><rect x="1410" y="201" width="40" height="20" fill="rgba(40,36,28,.22)"/><rect x="1218" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="1231" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="1244" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="1257" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="1270" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="1283" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="1296" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="1309" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/><rect x="1322" y="205" width="7" height="10" rx="1.5" fill="rgba(35,32,26,.42)"/>
+          <rect x="-60" y="215" width="1720" height="58" rx="22" fill="url(#teRoof)"/>
+          <rect x="-60" y="268" width="1720" height="5" fill="#5f5a50"/><rect x="-60" y="266" width="1720" height="2" fill="rgba(255,255,255,.5)"/>
+          <!-- body side -->
+          <rect x="-60" y="273" width="1720" height="539" fill="url(#teBody)"/><rect x="-60" y="273" width="1720" height="30" fill="url(#teShD)"/>
+          <ellipse cx="330" cy="318" rx="560" ry="60" fill="url(#teSpot)"/>
+          <rect x="-60" y="694" width="1720" height="42" fill="url(#teStripe)"/><rect x="-60" y="694" width="1720" height="1.6" fill="rgba(255,255,255,.3)"/><rect x="-60" y="734.4" width="1720" height="1.6" fill="rgba(45,60,28,.4)"/>
+          <rect x="-60" y="736" width="1720" height="76" fill="url(#teSkirt)" opacity=".6"/><rect x="-60" y="757" width="1720" height="1.6" fill="rgba(60,50,36,.4)"/><rect x="-60" y="758.6" width="1720" height="1.2" fill="rgba(255,255,255,.3)"/>
+          <!-- body panel joints: a dark gap with the lower lip catching light -->
+          <rect x="14" y="300" width="1.4" height="510" fill="rgba(70,60,44,.34)"/><rect x="15.4" y="300" width="1.2" height="510" fill="rgba(255,255,255,.42)"/>
+          <rect x="462" y="300" width="1.4" height="510" fill="rgba(70,60,44,.34)"/><rect x="463.4" y="300" width="1.2" height="510" fill="rgba(255,255,255,.42)"/>
+          <rect x="1138" y="300" width="1.4" height="510" fill="rgba(70,60,44,.34)"/><rect x="1139.4" y="300" width="1.2" height="510" fill="rgba(255,255,255,.42)"/>
+          <rect x="1586" y="300" width="1.4" height="510" fill="rgba(70,60,44,.34)"/><rect x="1587.4" y="300" width="1.2" height="510" fill="rgba(255,255,255,.42)"/>
+          <rect x="90" y="766" width="150" height="34" rx="3" fill="none" stroke="rgba(60,50,36,.34)" stroke-width="1.4"/><rect x="102" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="111" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="120" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="129" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="138" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="147" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="156" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="165" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="174" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="183" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="192" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="201" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="210" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="219" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/>
+          <rect x="1300" y="766" width="150" height="34" rx="3" fill="none" stroke="rgba(60,50,36,.34)" stroke-width="1.4"/><rect x="1312" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="1321" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="1330" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="1339" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="1348" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="1357" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="1366" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="1375" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="1384" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="1393" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="1402" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="1411" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="1420" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/><rect x="1429" y="772" width="4.5" height="22" rx="1.5" fill="rgba(45,38,28,.34)"/>
+          <!-- windows: tinted glass set back in a rubber seal, the far side of the car faint behind it -->
+          <rect x="31" y="321" width="422" height="190" rx="23" fill="rgba(255,255,255,.55)"/><rect x="31" y="320" width="422" height="190" rx="23" fill="#c9c0ae"/><rect x="34" y="324" width="416" height="184" rx="20" fill="url(#teSeal)"/><rect x="40" y="330" width="404" height="172" rx="15" fill="url(#teGlass)"/><g clip-path="url(#teW1)"><rect x="60" y="347" width="150" height="5" rx="2.5" fill="#fff6dc" opacity=".62"/><rect x="265" y="347" width="150" height="5" rx="2.5" fill="#fff6dc" opacity=".62"/><rect x="64" y="380" width="166" height="72" rx="7" fill="#86a9c6" opacity=".42"/><rect x="64" y="380" width="166" height="72" rx="7" fill="none" stroke="#c8c4b8" stroke-opacity=".16" stroke-width="3"/><rect x="256" y="380" width="166" height="72" rx="7" fill="#86a9c6" opacity=".42"/><rect x="256" y="380" width="166" height="72" rx="7" fill="none" stroke="#c8c4b8" stroke-opacity=".16" stroke-width="3"/><rect x="40" y="368" width="404" height="2.6" fill="#dcdad2" opacity=".5"/><path d="M70 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M65 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M116 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M111 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M162 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M157 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M208 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M203 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M254 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M249 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M300 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M295 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M346 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M341 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M392 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M387 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M438 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M433 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><rect x="26" y="456" width="58" height="60" rx="7" fill="#5f8a43" opacity=".62"/><rect x="30" y="457" width="50" height="2.4" rx="1" fill="#b9dc98" opacity=".45"/><rect x="88" y="456" width="58" height="60" rx="7" fill="#5f8a43" opacity=".62"/><rect x="92" y="457" width="50" height="2.4" rx="1" fill="#b9dc98" opacity=".45"/><rect x="150" y="456" width="58" height="60" rx="7" fill="#5f8a43" opacity=".62"/><rect x="154" y="457" width="50" height="2.4" rx="1" fill="#b9dc98" opacity=".45"/><rect x="212" y="456" width="58" height="60" rx="7" fill="#5f8a43" opacity=".62"/><rect x="216" y="457" width="50" height="2.4" rx="1" fill="#b9dc98" opacity=".45"/><rect x="274" y="456" width="58" height="60" rx="7" fill="#5f8a43" opacity=".62"/><rect x="278" y="457" width="50" height="2.4" rx="1" fill="#b9dc98" opacity=".45"/><rect x="336" y="456" width="58" height="60" rx="7" fill="#5f8a43" opacity=".62"/><rect x="340" y="457" width="50" height="2.4" rx="1" fill="#b9dc98" opacity=".45"/><rect x="398" y="456" width="58" height="60" rx="7" fill="#5f8a43" opacity=".62"/><rect x="402" y="457" width="50" height="2.4" rx="1" fill="#b9dc98" opacity=".45"/><image href="assets/img/tr-sky-aa34b023.webp" x="-80" y="180" width="1360" height="350" preserveAspectRatio="none" opacity=".30"/><rect x="40" y="330" width="404" height="172" fill="url(#teSheen)"/><rect x="40" y="330" width="404" height="20" fill="url(#teShD)"/><rect x="40" y="330" width="404" height="8" fill="rgba(0,0,0,.35)"/><rect x="40" y="330" width="10" height="172" fill="url(#teShR)"/><rect x="238.0" y="330" width="8" height="172" fill="#26282a"/><rect x="238.0" y="330" width="1.4" height="172" fill="rgba(255,255,255,.22)"/><rect x="246.0" y="330" width="9" height="172" fill="url(#teShR)"/></g><rect x="44" y="509.5" width="396" height="2" rx="1" fill="rgba(255,255,255,.85)"/><rect x="38" y="512" width="408" height="12" rx="6" fill="url(#teShD)" opacity=".32"/>
+          <rect x="1147" y="321" width="422" height="190" rx="23" fill="rgba(255,255,255,.55)"/><rect x="1147" y="320" width="422" height="190" rx="23" fill="#c9c0ae"/><rect x="1150" y="324" width="416" height="184" rx="20" fill="url(#teSeal)"/><rect x="1156" y="330" width="404" height="172" rx="15" fill="url(#teGlass)"/><g clip-path="url(#teW2)"><rect x="1176" y="347" width="150" height="5" rx="2.5" fill="#fff6dc" opacity=".62"/><rect x="1381" y="347" width="150" height="5" rx="2.5" fill="#fff6dc" opacity=".62"/><rect x="1180" y="380" width="166" height="72" rx="7" fill="#86a9c6" opacity=".42"/><rect x="1180" y="380" width="166" height="72" rx="7" fill="none" stroke="#c8c4b8" stroke-opacity=".16" stroke-width="3"/><rect x="1372" y="380" width="166" height="72" rx="7" fill="#86a9c6" opacity=".42"/><rect x="1372" y="380" width="166" height="72" rx="7" fill="none" stroke="#c8c4b8" stroke-opacity=".16" stroke-width="3"/><rect x="1156" y="368" width="404" height="2.6" fill="#dcdad2" opacity=".5"/><path d="M1186 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M1181 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M1232 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M1227 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M1278 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M1273 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M1324 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M1319 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M1370 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M1365 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M1416 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M1411 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M1462 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M1457 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M1508 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M1503 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><path d="M1554 370v11" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2.4"/><path d="M1549 392l5 -11l5 11z" fill="none" stroke="#dcdad2" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round"/><rect x="1142" y="456" width="58" height="60" rx="7" fill="#5f8a43" opacity=".62"/><rect x="1146" y="457" width="50" height="2.4" rx="1" fill="#b9dc98" opacity=".45"/><rect x="1204" y="456" width="58" height="60" rx="7" fill="#5f8a43" opacity=".62"/><rect x="1208" y="457" width="50" height="2.4" rx="1" fill="#b9dc98" opacity=".45"/><rect x="1266" y="456" width="58" height="60" rx="7" fill="#5f8a43" opacity=".62"/><rect x="1270" y="457" width="50" height="2.4" rx="1" fill="#b9dc98" opacity=".45"/><rect x="1328" y="456" width="58" height="60" rx="7" fill="#5f8a43" opacity=".62"/><rect x="1332" y="457" width="50" height="2.4" rx="1" fill="#b9dc98" opacity=".45"/><rect x="1390" y="456" width="58" height="60" rx="7" fill="#5f8a43" opacity=".62"/><rect x="1394" y="457" width="50" height="2.4" rx="1" fill="#b9dc98" opacity=".45"/><rect x="1452" y="456" width="58" height="60" rx="7" fill="#5f8a43" opacity=".62"/><rect x="1456" y="457" width="50" height="2.4" rx="1" fill="#b9dc98" opacity=".45"/><rect x="1514" y="456" width="58" height="60" rx="7" fill="#5f8a43" opacity=".62"/><rect x="1518" y="457" width="50" height="2.4" rx="1" fill="#b9dc98" opacity=".45"/><image href="assets/img/tr-sky-aa34b023.webp" x="476" y="180" width="1360" height="350" preserveAspectRatio="none" opacity=".30"/><rect x="1156" y="330" width="404" height="172" fill="url(#teSheen)"/><rect x="1156" y="330" width="404" height="20" fill="url(#teShD)"/><rect x="1156" y="330" width="404" height="8" fill="rgba(0,0,0,.35)"/><rect x="1156" y="330" width="10" height="172" fill="url(#teShR)"/><rect x="1354.0" y="330" width="8" height="172" fill="#26282a"/><rect x="1354.0" y="330" width="1.4" height="172" fill="rgba(255,255,255,.22)"/><rect x="1362.0" y="330" width="9" height="172" fill="url(#teShR)"/></g><rect x="1160" y="509.5" width="396" height="2" rx="1" fill="rgba(255,255,255,.85)"/><rect x="1154" y="512" width="408" height="12" rx="6" fill="url(#teShD)" opacity=".32"/>
+          <!-- door track, and the open leaves standing proud of the body with the shadow they throw -->
+          <rect x="478" y="279" width="644" height="11" rx="2" fill="url(#teSteelV)"/><rect x="478" y="290" width="644" height="12" fill="url(#teShD)"/>
+          <rect x="634" y="292" width="16" height="508" fill="url(#teShR)"/><rect x="1114" y="294" width="22" height="506" fill="url(#teShR)"/><rect x="474" y="300" width="12" height="500" fill="url(#teShL)"/><rect x="486" y="783" width="150" height="14" fill="url(#teShD)"/><rect x="966" y="783" width="150" height="14" fill="url(#teShD)"/>
+          <g transform="translate(486,290)"><rect x="0" y="0" width="146" height="494" rx="7" fill="url(#teBody)"/><rect x="0" y="404" width="146" height="42" fill="url(#teStripe)"/><rect x="0" y="404" width="146" height="1.6" fill="rgba(255,255,255,.28)"/><rect x="0" y="446" width="146" height="48" fill="url(#teSkirt)" opacity=".55"/><rect x="3" y="2" width="140" height="2" rx="1" fill="rgba(255,255,255,.75)"/><rect x="22" y="45" width="102" height="232" rx="17" fill="url(#teSeal)"/><rect x="27" y="50" width="92" height="222" rx="13" fill="url(#teGlass)"/><g clip-path="url(#teWl)"><rect x="27" y="212" width="92" height="60" fill="#4f7038" opacity=".34"/><rect x="27" y="92" width="92" height="5" fill="#dfe6e4" opacity=".25"/><path d="M27 50h92v38L27 190z" fill="#cfe2f2" opacity=".20"/><path d="M27 206L119 104v26L27 232z" fill="#fff" opacity=".09"/><rect x="27" y="50" width="92" height="11" fill="rgba(0,0,0,.34)"/><rect x="27" y="50" width="5" height="222" fill="rgba(0,0,0,.26)"/></g><rect x="24" y="276.4" width="98" height="1.6" rx="0.8" fill="rgba(255,255,255,.6)"/><rect x="140" y="3" width="6" height="488" rx="2" fill="#25241f"/><rect x="141" y="6" width="1.2" height="482" fill="rgba(255,255,255,.16)"/><rect x="122.5" y="322" width="9" height="58" rx="4.5" fill="rgba(45,38,28,.28)"/><rect x="121" y="318" width="8" height="58" rx="4" fill="url(#teSteelH)"/><rect x=".8" y=".8" width="144.4" height="492.4" rx="6.4" fill="none" stroke="#5e5442" stroke-opacity=".5" stroke-width="1.5"/></g><g transform="translate(968,290)"><rect x="0" y="0" width="146" height="494" rx="7" fill="url(#teBody)"/><rect x="0" y="404" width="146" height="42" fill="url(#teStripe)"/><rect x="0" y="404" width="146" height="1.6" fill="rgba(255,255,255,.28)"/><rect x="0" y="446" width="146" height="48" fill="url(#teSkirt)" opacity=".55"/><rect x="3" y="2" width="140" height="2" rx="1" fill="rgba(255,255,255,.75)"/><rect x="22" y="45" width="102" height="232" rx="17" fill="url(#teSeal)"/><rect x="27" y="50" width="92" height="222" rx="13" fill="url(#teGlass)"/><g clip-path="url(#teWl)"><rect x="27" y="212" width="92" height="60" fill="#4f7038" opacity=".34"/><rect x="27" y="92" width="92" height="5" fill="#dfe6e4" opacity=".25"/><path d="M27 50h92v38L27 190z" fill="#cfe2f2" opacity=".20"/><path d="M27 206L119 104v26L27 232z" fill="#fff" opacity=".09"/><rect x="27" y="50" width="92" height="11" fill="rgba(0,0,0,.34)"/><rect x="27" y="50" width="5" height="222" fill="rgba(0,0,0,.26)"/></g><rect x="24" y="276.4" width="98" height="1.6" rx="0.8" fill="rgba(255,255,255,.6)"/><rect x="0" y="3" width="6" height="488" rx="2" fill="#25241f"/><rect x="3.6" y="6" width="1.2" height="482" fill="rgba(255,255,255,.16)"/><rect x="15.5" y="322" width="9" height="58" rx="4.5" fill="rgba(45,38,28,.28)"/><rect x="14" y="318" width="8" height="58" rx="4" fill="url(#teSteelH)"/><rect x=".8" y=".8" width="144.4" height="492.4" rx="6.4" fill="none" stroke="#5e5442" stroke-opacity=".5" stroke-width="1.5"/></g>
+          <!-- doorway surround -->
+          <rect x="634" y="284" width="332" height="522" rx="14" fill="#d8cfbe"/><rect x="634" y="284" width="332" height="522" rx="14" fill="none" stroke="#5e5442" stroke-opacity=".45" stroke-width="1.5"/><rect x="642" y="286" width="316" height="2" rx="1" fill="rgba(255,255,255,.8)"/><rect x="634" y="290" width="14" height="500" fill="url(#teShR)" opacity=".7"/>
+          <!-- destination display, hooded so it stays readable in sun -->
+          <rect x="700" y="232" width="200" height="50" rx="6" fill="#1b1b19"/><rect x="700" y="232" width="200" height="3" rx="1.5" fill="rgba(255,255,255,.28)"/><rect x="706" y="240" width="188" height="37" rx="3" fill="#0c0d0b"/><rect x="706" y="240" width="188" height="37" rx="3" fill="url(#teLedOff)"/>
+          <rect x="713.6" y="248" width="121.6" height="9.6" fill="url(#teLed)"/><rect x="713.6" y="264" width="83.2" height="6.4" fill="url(#teLed)" opacity=".5"/><path d="M706 240h188v5L706 268z" fill="#fff" opacity=".05"/><rect x="702" y="282" width="204" height="9" fill="url(#teShD)"/>
+          <circle cx="676" cy="258" r="8" fill="#3a352b"/><circle cx="676" cy="257.4" r="6" fill="url(#teLamp)"/><circle cx="924" cy="258" r="8" fill="#3a352b"/><circle cx="924" cy="257.4" r="6" fill="url(#teLamp)"/>
+          <!-- the gap under the sill, then the platform running towards the viewer -->
+          <rect x="-60" y="800" width="1720" height="14" fill="#2a251e"/><rect x="-60" y="794" width="1720" height="8" fill="url(#teShU)"/>
+          <rect x="-60" y="812" width="1720" height="238" fill="url(#tePlat)"/><rect x="-60" y="812" width="1720" height="3" fill="rgba(255,255,255,.5)"/>
+          <g clip-path="url(#tePlatClip)"><g stroke="#6d6658" stroke-opacity=".34" stroke-width="1.4"><path d="M-916 812L-2014 1050"/><path d="M-838 812L-1886 1050"/><path d="M-760 812L-1758 1050"/><path d="M-682 812L-1630 1050"/><path d="M-604 812L-1502 1050"/><path d="M-526 812L-1374 1050"/><path d="M-448 812L-1246 1050"/><path d="M-370 812L-1119 1050"/><path d="M-292 812L-991 1050"/><path d="M-214 812L-863 1050"/><path d="M-136 812L-735 1050"/><path d="M-58 812L-607 1050"/><path d="M20 812L-479 1050"/><path d="M98 812L-351 1050"/><path d="M176 812L-223 1050"/><path d="M254 812L-95 1050"/><path d="M332 812L33 1050"/><path d="M410 812L160 1050"/><path d="M488 812L288 1050"/><path d="M566 812L416 1050"/><path d="M644 812L544 1050"/><path d="M722 812L672 1050"/><path d="M800 812L800 1050"/><path d="M878 812L928 1050"/><path d="M956 812L1056 1050"/><path d="M1034 812L1184 1050"/><path d="M1112 812L1312 1050"/><path d="M1190 812L1440 1050"/><path d="M1268 812L1567 1050"/><path d="M1346 812L1695 1050"/><path d="M1424 812L1823 1050"/><path d="M1502 812L1951 1050"/><path d="M1580 812L2079 1050"/><path d="M1658 812L2207 1050"/><path d="M1736 812L2335 1050"/><path d="M1814 812L2463 1050"/><path d="M1892 812L2591 1050"/><path d="M1970 812L2719 1050"/><path d="M2048 812L2846 1050"/><path d="M2126 812L2974 1050"/><path d="M2204 812L3102 1050"/><path d="M2282 812L3230 1050"/><path d="M2360 812L3358 1050"/><path d="M2438 812L3486 1050"/><path d="M2516 812L3614 1050"/><path d="M-60 872h1720"/><path d="M-60 924h1720"/><path d="M-60 992h1720"/></g><rect x="-60" y="836" width="1720" height="22" fill="#cfa63f"/><rect x="-60" y="836" width="1720" height="1.6" fill="#ecd187"/><rect x="-60" y="856.6" width="1720" height="1.6" fill="rgba(70,52,14,.45)"/><path d="M-120.9 840.5L-109.3 840.5L-138.8 853.5L-150.8 853.5z" fill="rgba(255,232,160,.5)" /><path d="M-102.6 840.5L-91.0 840.5L-119.9 853.5L-131.9 853.5z" fill="rgba(255,232,160,.5)" /><path d="M-84.3 840.5L-72.7 840.5L-101.0 853.5L-113.0 853.5z" fill="rgba(255,232,160,.5)" /><path d="M-66.0 840.5L-54.4 840.5L-82.1 853.5L-94.1 853.5z" fill="rgba(255,232,160,.5)" /><path d="M-47.7 840.5L-36.1 840.5L-63.2 853.5L-75.2 853.5z" fill="rgba(255,232,160,.5)" /><path d="M-29.4 840.5L-17.8 840.5L-44.3 853.5L-56.3 853.5z" fill="rgba(255,232,160,.5)" /><path d="M-11.1 840.5L0.5 840.5L-25.4 853.5L-37.4 853.5z" fill="rgba(255,232,160,.5)" /><path d="M7.2 840.5L18.8 840.5L-6.5 853.5L-18.6 853.5z" fill="rgba(255,232,160,.5)" /><path d="M25.5 840.5L37.1 840.5L12.3 853.5L0.3 853.5z" fill="rgba(255,232,160,.5)" /><path d="M43.8 840.5L55.4 840.5L31.2 853.5L19.2 853.5z" fill="rgba(255,232,160,.5)" /><path d="M62.1 840.5L73.7 840.5L50.1 853.5L38.1 853.5z" fill="rgba(255,232,160,.5)" /><path d="M80.4 840.5L92.0 840.5L69.0 853.5L57.0 853.5z" fill="rgba(255,232,160,.5)" /><path d="M98.7 840.5L110.3 840.5L87.9 853.5L75.9 853.5z" fill="rgba(255,232,160,.5)" /><path d="M117.0 840.5L128.6 840.5L106.8 853.5L94.8 853.5z" fill="rgba(255,232,160,.5)" /><path d="M135.3 840.5L146.9 840.5L125.7 853.5L113.7 853.5z" fill="rgba(255,232,160,.5)" /><path d="M153.6 840.5L165.2 840.5L144.6 853.5L132.6 853.5z" fill="rgba(255,232,160,.5)" /><path d="M171.9 840.5L183.5 840.5L163.5 853.5L151.5 853.5z" fill="rgba(255,232,160,.5)" /><path d="M190.2 840.5L201.8 840.5L182.4 853.5L170.4 853.5z" fill="rgba(255,232,160,.5)" /><path d="M208.5 840.5L220.1 840.5L201.3 853.5L189.3 853.5z" fill="rgba(255,232,160,.5)" /><path d="M226.8 840.5L238.4 840.5L220.2 853.5L208.2 853.5z" fill="rgba(255,232,160,.5)" /><path d="M245.1 840.5L256.7 840.5L239.1 853.5L227.1 853.5z" fill="rgba(255,232,160,.5)" /><path d="M263.4 840.5L275.0 840.5L258.0 853.5L246.0 853.5z" fill="rgba(255,232,160,.5)" /><path d="M281.7 840.5L293.3 840.5L276.9 853.5L264.9 853.5z" fill="rgba(255,232,160,.5)" /><path d="M300.0 840.5L311.6 840.5L295.8 853.5L283.8 853.5z" fill="rgba(255,232,160,.5)" /><path d="M318.3 840.5L330.0 840.5L314.7 853.5L302.7 853.5z" fill="rgba(255,232,160,.5)" /><path d="M336.6 840.5L348.3 840.5L333.6 853.5L321.6 853.5z" fill="rgba(255,232,160,.5)" /><path d="M354.9 840.5L366.6 840.5L352.5 853.5L340.5 853.5z" fill="rgba(255,232,160,.5)" /><path d="M373.2 840.5L384.9 840.5L371.4 853.5L359.4 853.5z" fill="rgba(255,232,160,.5)" /><path d="M391.5 840.5L403.2 840.5L390.3 853.5L378.3 853.5z" fill="rgba(255,232,160,.5)" /><path d="M409.8 840.5L421.5 840.5L409.2 853.5L397.2 853.5z" fill="rgba(255,232,160,.5)" /><path d="M428.1 840.5L439.8 840.5L428.1 853.5L416.1 853.5z" fill="rgba(255,232,160,.5)" /><path d="M446.4 840.5L458.1 840.5L447.0 853.5L435.0 853.5z" fill="rgba(255,232,160,.5)" /><path d="M464.7 840.5L476.4 840.5L465.9 853.5L453.9 853.5z" fill="rgba(255,232,160,.5)" /><path d="M483.0 840.5L494.7 840.5L484.8 853.5L472.8 853.5z" fill="rgba(255,232,160,.5)" /><path d="M501.3 840.5L513.0 840.5L503.7 853.5L491.7 853.5z" fill="rgba(255,232,160,.5)" /><path d="M519.7 840.5L531.3 840.5L522.6 853.5L510.6 853.5z" fill="rgba(255,232,160,.5)" /><path d="M538.0 840.5L549.6 840.5L541.5 853.5L529.4 853.5z" fill="rgba(255,232,160,.5)" /><path d="M556.3 840.5L567.9 840.5L560.3 853.5L548.3 853.5z" fill="rgba(255,232,160,.5)" /><path d="M574.6 840.5L586.2 840.5L579.2 853.5L567.2 853.5z" fill="rgba(255,232,160,.5)" /><path d="M592.9 840.5L604.5 840.5L598.1 853.5L586.1 853.5z" fill="rgba(255,232,160,.5)" /><path d="M611.2 840.5L622.8 840.5L617.0 853.5L605.0 853.5z" fill="rgba(255,232,160,.5)" /><path d="M629.5 840.5L641.1 840.5L635.9 853.5L623.9 853.5z" fill="rgba(255,232,160,.5)" /><path d="M647.8 840.5L659.4 840.5L654.8 853.5L642.8 853.5z" fill="rgba(255,232,160,.5)" /><path d="M666.1 840.5L677.7 840.5L673.7 853.5L661.7 853.5z" fill="rgba(255,232,160,.5)" /><path d="M684.4 840.5L696.0 840.5L692.6 853.5L680.6 853.5z" fill="rgba(255,232,160,.5)" /><path d="M702.7 840.5L714.3 840.5L711.5 853.5L699.5 853.5z" fill="rgba(255,232,160,.5)" /><path d="M721.0 840.5L732.6 840.5L730.4 853.5L718.4 853.5z" fill="rgba(255,232,160,.5)" /><path d="M739.3 840.5L750.9 840.5L749.3 853.5L737.3 853.5z" fill="rgba(255,232,160,.5)" /><path d="M757.6 840.5L769.2 840.5L768.2 853.5L756.2 853.5z" fill="rgba(255,232,160,.5)" /><path d="M775.9 840.5L787.5 840.5L787.1 853.5L775.1 853.5z" fill="rgba(255,232,160,.5)" /><path d="M794.2 840.5L805.8 840.5L806.0 853.5L794.0 853.5z" fill="rgba(255,232,160,.5)" /><path d="M812.5 840.5L824.1 840.5L824.9 853.5L812.9 853.5z" fill="rgba(255,232,160,.5)" /><path d="M830.8 840.5L842.4 840.5L843.8 853.5L831.8 853.5z" fill="rgba(255,232,160,.5)" /><path d="M849.1 840.5L860.7 840.5L862.7 853.5L850.7 853.5z" fill="rgba(255,232,160,.5)" /><path d="M867.4 840.5L879.0 840.5L881.6 853.5L869.6 853.5z" fill="rgba(255,232,160,.5)" /><path d="M885.7 840.5L897.3 840.5L900.5 853.5L888.5 853.5z" fill="rgba(255,232,160,.5)" /><path d="M904.0 840.5L915.6 840.5L919.4 853.5L907.4 853.5z" fill="rgba(255,232,160,.5)" /><path d="M922.3 840.5L933.9 840.5L938.3 853.5L926.3 853.5z" fill="rgba(255,232,160,.5)" /><path d="M940.6 840.5L952.2 840.5L957.2 853.5L945.2 853.5z" fill="rgba(255,232,160,.5)" /><path d="M958.9 840.5L970.5 840.5L976.1 853.5L964.1 853.5z" fill="rgba(255,232,160,.5)" /><path d="M977.2 840.5L988.8 840.5L995.0 853.5L983.0 853.5z" fill="rgba(255,232,160,.5)" /><path d="M995.5 840.5L1007.1 840.5L1013.9 853.5L1001.9 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1013.8 840.5L1025.4 840.5L1032.8 853.5L1020.8 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1032.1 840.5L1043.7 840.5L1051.7 853.5L1039.7 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1050.4 840.5L1062.0 840.5L1070.6 853.5L1058.5 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1068.7 840.5L1080.4 840.5L1089.5 853.5L1077.4 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1087.0 840.5L1098.7 840.5L1108.3 853.5L1096.3 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1105.3 840.5L1117.0 840.5L1127.2 853.5L1115.2 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1123.6 840.5L1135.3 840.5L1146.1 853.5L1134.1 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1141.9 840.5L1153.6 840.5L1165.0 853.5L1153.0 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1160.2 840.5L1171.9 840.5L1183.9 853.5L1171.9 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1178.5 840.5L1190.2 840.5L1202.8 853.5L1190.8 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1196.8 840.5L1208.5 840.5L1221.7 853.5L1209.7 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1215.1 840.5L1226.8 840.5L1240.6 853.5L1228.6 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1233.4 840.5L1245.1 840.5L1259.5 853.5L1247.5 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1251.7 840.5L1263.4 840.5L1278.4 853.5L1266.4 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1270.0 840.5L1281.7 840.5L1297.3 853.5L1285.3 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1288.4 840.5L1300.0 840.5L1316.2 853.5L1304.2 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1306.7 840.5L1318.3 840.5L1335.1 853.5L1323.1 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1325.0 840.5L1336.6 840.5L1354.0 853.5L1342.0 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1343.3 840.5L1354.9 840.5L1372.9 853.5L1360.9 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1361.6 840.5L1373.2 840.5L1391.8 853.5L1379.8 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1379.9 840.5L1391.5 840.5L1410.7 853.5L1398.7 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1398.2 840.5L1409.8 840.5L1429.6 853.5L1417.6 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1416.5 840.5L1428.1 840.5L1448.5 853.5L1436.5 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1434.8 840.5L1446.4 840.5L1467.4 853.5L1455.4 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1453.1 840.5L1464.7 840.5L1486.3 853.5L1474.3 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1471.4 840.5L1483.0 840.5L1505.2 853.5L1493.2 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1489.7 840.5L1501.3 840.5L1524.1 853.5L1512.1 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1508.0 840.5L1519.6 840.5L1543.0 853.5L1531.0 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1526.3 840.5L1537.9 840.5L1561.9 853.5L1549.9 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1544.6 840.5L1556.2 840.5L1580.8 853.5L1568.8 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1562.9 840.5L1574.5 840.5L1599.7 853.5L1587.7 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1581.2 840.5L1592.8 840.5L1618.6 853.5L1606.5 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1599.5 840.5L1611.1 840.5L1637.4 853.5L1625.4 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1617.8 840.5L1629.4 840.5L1656.3 853.5L1644.3 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1636.1 840.5L1647.7 840.5L1675.2 853.5L1663.2 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1654.4 840.5L1666.0 840.5L1694.1 853.5L1682.1 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1672.7 840.5L1684.3 840.5L1713.0 853.5L1701.0 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1691.0 840.5L1702.6 840.5L1731.9 853.5L1719.9 853.5z" fill="rgba(255,232,160,.5)" /><path d="M1709.3 840.5L1720.9 840.5L1750.8 853.5L1738.8 853.5z" fill="rgba(255,232,160,.5)" /></g>
+          <rect x="-60" y="812" width="1720" height="30" fill="url(#teShD)"/><rect x="-60" y="812" width="1720" height="62" fill="url(#teShD)" opacity=".75"/>
         </g>
-        <!-- soft falloff into the doorway so the cut edge is not a hard line -->
-        <rect x="690" y="296" width="220" height="494" rx="14" fill="url(#teDoorGlow)" style="pointer-events:none"/>
+        <!-- depth of the doorway: header shade, the two reveals, a worn steel
+             threshold, and sun reaching in across the floor -->
+        <g style="pointer-events:none">
+          <rect x="650" y="296" width="300" height="120" fill="url(#teHead)"/><rect x="650" y="296" width="34" height="494" fill="url(#teShR)"/><rect x="926" y="296" width="24" height="494" fill="url(#teShL)"/>
+          <path d="M676 780L742 728H930L916 780z" fill="url(#teSun)"/>
+          <rect x="650" y="300" width="11" height="488" fill="url(#teJambL)"/><rect x="939" y="300" width="11" height="488" fill="url(#teJambR)"/><rect x="650" y="296" width="300" height="9" fill="#4b4437"/><rect x="650" y="304" width="300" height="1.4" fill="rgba(255,255,255,.22)"/>
+          <rect x="650" y="780" width="300" height="12" fill="url(#teSteelV)"/><rect x="656" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="668" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="680" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="692" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="704" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="716" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="728" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="740" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="752" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="764" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="776" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="788" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="800" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="812" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="824" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="836" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="848" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="860" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="872" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="884" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="896" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="908" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="920" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="932" y="783" width="7" height="5" rx="1" fill="rgba(50,44,34,.38)"/><rect x="650" y="768" width="300" height="12" fill="url(#teShU)" opacity=".6"/>
+        </g>
       </svg>
     </div>
   </div>
@@ -5639,7 +5465,7 @@ function startSite(){
   var loaded=document.readyState==='complete';
   var finished=!armed, revealed=false;
   var car=document.getElementById('tr-car');
-  var p=0, target=0, EXT_MAX=8, rafId=0, ty=0, deadRaf=null;
+  var p=0, target=0, EXT_MAX=8, INT={s0:.64,s1:1.18,a:0,b:0,cx:0}, rafId=0, ty=0, deadRaf=null;
   var mx=0, my=0, lx=0, ly=0;   /* cursor target and its eased follower */
 
   function clamp(v,a,b){return v<a?a:(v>b?b:v);}
@@ -5730,7 +5556,7 @@ function startSite(){
 
   /* the centre window is 660x510 of the 1600x1000 carriage — zoom far enough
      that it alone covers the viewport, which is where the motion starts */
-  /* The doorway is 220x494 of the 1600x1000 exterior. Work out how far that
+  /* The doorway is 300x494 of the 1600x1000 exterior. Work out how far that
      plate has to scale for the doorway alone to cover the viewport — that is
      the point at which you are through the door — and anchor both layers on
      the doorway centre so the dolly flies straight at it rather than past it. */
@@ -5738,13 +5564,20 @@ function startSite(){
     var W=stage.clientWidth, H=stage.clientHeight;
     if(!W||!H) return;
     var k=Math.max(W/1600,H/1000);                 /* the 'slice' scale factor */
-    var m=Math.max(W/(220*k), H/(494*k))*1.15;     /* a little past, to clear the frame */
+    var m=Math.max(W/(300*k), H/(494*k))*1.15;     /* a little past, to clear the frame */
     if(isFinite(m)&&m>1) EXT_MAX=m;
+    /* Seen from the platform the interior has to be drawn at the door's own
+       scale: .64 puts its floor (923 on that plate) on the sill (790) and shows
+       about three seats across the opening, as a real door would. INT holds the
+       vertical shift at the start and at the end of the approach. */
+    var oy=(H-1000*k)/2;
+    INT.k=k; INT.cx=W/2;
+    INT.a=k*(790-INT.s0*923)-INT.s0*oy;
+    INT.b=(oy+410*k)*(1-INT.s1);
     var ox=((W-1600*k)/2+800*k)/W*100;
     /* the interior's window centre in px, so a CSS scale about it is identical
        to narrowing the viewBox about (800,410) */
-    if(inte) inte.style.transformOrigin=
-      (((W-1600*k)/2+800*k)).toFixed(1)+'px '+(((H-1000*k)/2+410*k)).toFixed(1)+'px';
+    if(inte) inte.style.transformOrigin='0 0';   /* paint() writes the full matrix */
     /* the exterior is xMidYMin, so its vertical offset is 0 and the doorway
        centre sits at 479k; the interior is still xMidYMid and pivots on its
        own window centre at 410 */
@@ -5759,7 +5592,7 @@ function startSite(){
      SVG, and for these two that means resampling full-bleed photographic plates
      across the viewport. Both were being rewritten on every frame at hundredth-
      of-a-unit precision, even while the zoom was barely moving — the interior
-     only travels 1.00x to 1.18x across the entire approach, so almost every one
+     only travels .64x to 1.18x across the entire approach, so almost every one
      of those rewrites redrew a 4320x2160 plate to land it less than a pixel
      from where it already was. That is the work that outruns the tile raster
      and leaves the compositor assembling a frame from several.
@@ -5852,7 +5685,7 @@ function startSite(){
        the work the tile raster loses to, and the approach is where you scroll
        back and forth, so it is where the tearing shows.
 
-       Across the whole approach the interior only travels 1.00x to 1.18x. A
+       Across the whole approach the interior only travels .64x to 1.18x. A
        texture stretched by 1.18x is indistinguishable, and a CSS scale is a
        compositor operation: no re-render, nothing for the raster to fall behind
        on. So the approach scales, and the run-out — where the zoom reaches 3x
@@ -5860,7 +5693,13 @@ function startSite(){
     if(car){
       if(f<=0){
         setVB(car,'c',0,0,1600,1000);
-        if(inte) inte.style.transform='scale('+is.toFixed(4)+')';
+        /* The interior sits a fixed distance behind the door, so as you walk up
+           to the door it grows more slowly than the frame does: true perspective,
+           from .64 at the platform to the same 1.18 the run-out starts from. */
+        var r=INT.s1/INT.s0, q=(r-1)/(1-r/EXT_MAX);
+        var s=INT.s0*(1+q)/(1+q/es);
+        var y=INT.a+(INT.b-INT.a)*(s-INT.s0)/(INT.s1-INT.s0);
+        if(inte) inte.style.transform='matrix('+s.toFixed(4)+',0,0,'+s.toFixed(4)+','+(INT.cx*(1-s)).toFixed(2)+','+y.toFixed(2)+')';
       }else{
         if(inte&&inte.style.transform) inte.style.transform='';
         setVB(car,'c',800-800/is,410-410/is,1600/is,1000/is);
@@ -5872,7 +5711,7 @@ function startSite(){
     /* Two decimal places, and only when it actually changes. At three decimals
        this fired on essentially every frame, and each one invalidated a
        full-viewport paint for a change far below what any screen can show. */
-    setOp(scrim,'s',clamp(0.62*(1-e*1.4),0,1));
+    setOp(scrim,'s',clamp(0.24*(1-e*1.4),0,1));
     cam.style.transform='translate3d('+(lx*0.7).toFixed(3)+'%,'+(ly*0.5).toFixed(3)+'%,0)';
     world.style.transform='translate3d('+(-30*e+lx*2.4).toFixed(3)+'%,'+(ly*1.5).toFixed(3)+'%,0)';
     setOp(hint,'h',clamp(1-p*7,0,1));
