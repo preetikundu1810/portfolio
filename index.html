@@ -5613,20 +5613,29 @@ function startSite(){
   }
 
   function paint(){
-    rafId=0;
+    if(revealed) return;
+    /* Everything eases by elapsed time, not by frame count, so a slow frame
+       costs one frame and never slows the walk down. A long gap (a hidden tab)
+       counts as one ordinary frame. */
+    var now=performance.now(), dt=now-lastT; lastT=now;
+    if(!(dt>0)||dt>250) dt=16.7;
+    var pWas=p;
     if(run){
-      /* the run-out: position is a function of the clock, not of input */
-      var k=clamp((performance.now()-run.t0)/run.dur,0,1);
-      p=run.p0+(1-run.p0)*k; target=1;
-      if(k>=1) run=null;
+      /* the run-out: position is a function of the clock, not of input. It
+         leaves at the speed you were already moving, so there is no stop
+         between the walk and the handoff, and comes to rest at the end. */
+      var k=clamp((now-run.t0)/run.dur,0,1), k2=k*k, k3=k2*k;
+      p=run.p0+(1-run.p0)*(3*k2-2*k3)+run.m0*(k3-2*k2+k); target=1;
+      if(k>=1){ p=1; run=null; }
     }else{
-      p+=(target-p)*0.115;
+      rest(now);
+      p+=(target-p)*(1-Math.exp(-dt/136));
       if(Math.abs(target-p)<0.0005) p=target;
-      if(wantOn&&loaded&&p>=HANDOFF-0.0005) startRun();
     }
-    if(board) setOp(board,'b',(wantOn&&!loaded&&p>=HANDOFF-0.01)?1:0);
+    vel=vel*0.5+0.5*(p-pWas)/dt;
+    if(board) setOp(board,'b',(wantOn&&!loaded&&p>=INSIDE-0.01)?1:0);
     /* cursor look-around: eased toward where the pointer is, never self-moving */
-    lx+=(mx-lx)*0.09; ly+=(my-ly)*0.09;
+    var lk=1-Math.exp(-dt/177); lx+=(mx-lx)*lk; ly+=(my-ly)*lk;
 
     /* Phase A — the approach: platform, through the doorway, inside. */
     var t=clamp((p-0.06)/(HANDOFF-0.06),0,1);
@@ -5718,12 +5727,12 @@ function startSite(){
     if(site) site.style.transform='scale('+(1+0.05*(1-fe)).toFixed(4)+')';
     /* reveal the hero underneath as the crossfade begins, so it is already
        alive by the time it is fully visible */
-    if(f>0&&!started){ started=true; committed=true; startSite(); }
+    if(f>0&&!started){ started=true; startSite(); }
 
     if(p>=0.9995&&target>=1){ finished=true; checkLoaded(); maybeReveal(); return; }
     /* while the run-out is playing, the next frame is driven by the clock, not
        by any remaining distance to a target — ask for it unconditionally */
-    if(run||Math.abs(target-p)>0.0005||Math.abs(mx-lx)>0.002||Math.abs(my-ly)>0.002) schedule();
+    if(run||(!wantOn&&between(target))||Math.abs(target-p)>0.0005||Math.abs(mx-lx)>0.002||Math.abs(my-ly)>0.002) schedule();
     else settle();
   }
   /* The backstop. Everything above reduces the chance of the compositor
@@ -5769,6 +5778,7 @@ function startSite(){
   /* Cancel and re-arm rather than latching a boolean: if a queued frame never
      runs, a latch would kill the animation permanently with no way back. */
   function schedule(){
+    if(!armed||revealed) return;       /* a late image load must not restart it once the site is up */
     if(rafId) cancelAnimationFrame(rafId);
     rafId=requestAnimationFrame(function(){ rafId=0; paint(); });
   }
@@ -5782,40 +5792,64 @@ function startSite(){
      run-out cannot start until it has. A push that arrives early is
      remembered (wantOn) and the run-out starts by itself once loading
      finishes, with "boarding" shown while it waits. */
-  function ceiling(){ return loaded?1:HANDOFF; }
-  /* The handoff is reversible until the reveal: scrolling up during the
-     run-out cancels it and hands the crossfade back to your hand. */
-  var committed=false;
+  /* Two places the walk may come to rest near the door: just outside it, or
+     fully inside. Between them the door frame is half faded, and past HANDOFF
+     the carriage is half over the portfolio; stopping in either read as the
+     page having stuck. So nothing rests there: once the input goes quiet the
+     walk carries on, in the direction you were going, to the nearest clean
+     view (rest(), called every frame). */
+  var OUTSIDE=0.48, INSIDE=0.69, QUIET_MS=170;
   /* How much of a pull the crossfade takes in reverse, relative to the walk
      down the platform. At full gain two notches threw you back through the
      entire handoff; geared down it takes about six. */
   var HANDOFF_GAIN=0.35;
   var RUN_MS=900;                /* a full run-out, handoff to rest */
-  var run=null, wantOn=false;
+  var run=null, wantOn=false;    /* wantOn: at the handoff, waiting for the site to load */
+  var lastT=0, vel=0, lastInput=0, dir=1, turn=0;
+  function between(v){ return (v>OUTSIDE+0.001&&v<INSIDE-0.001)||(v>INSIDE+0.001&&v<1); }
+  function rest(now){
+    if(now-lastInput<QUIET_MS||wantOn||!between(target)) return;
+    if(target<INSIDE) target=dir>0?INSIDE:OUTSIDE;
+    else if(dir>0&&loaded) startRun();
+    else target=INSIDE;
+  }
   function startRun(){
-    var f0=clamp((p-HANDOFF)/(1-HANDOFF),0,1);
-    run={t0:performance.now(), p0:p, dur:Math.max(150,RUN_MS*(1-f0))};
+    var left=1-p, dur=clamp(RUN_MS*left/(1-HANDOFF),500,1600);
+    /* m0 is the starting speed; three times the distance is the most a cubic
+       can take without overshooting */
+    run={t0:performance.now(), p0:p, dur:dur, m0:clamp(vel*dur,0,3*left)};
     wantOn=false; target=1;
   }
   /* loading finished: if a push was waiting at the handoff, carry it on */
-  function boardingWait(){ if(wantOn) schedule(); }
+  function boardingWait(){ if(wantOn){ startRun(); schedule(); } }
   function advance(d){
+    if(!d) return;
     settled=false;                   /* fresh input: the next rest must settle again */
-    if(run&&d>=0) return;            /* already on its way; nothing to add */
-    if(d<0&&(run||wantOn)){ run=null; wantOn=false; target=p; }
+    var now=performance.now();
+    /* A trackpad sends stray pixels the wrong way, mostly as a finger lifts.
+       Turning round takes a deliberate push (about 14px); less is ignored, or
+       a twitch could call off the handoff half way. */
+    if((d>0?1:-1)!==dir&&(run||wantOn||p>OUTSIDE)){
+      if(now-lastInput>250) turn=0;
+      turn+=d; lastInput=now;
+      if(Math.abs(turn)<0.0175){ schedule(); return; }
+      d=turn;
+    }
+    turn=0; dir=d>0?1:-1; lastInput=now;
+    if(run&&d>0) return;             /* already on its way; nothing to add */
     if(d<0){
+      if(run||wantOn){ run=null; wantOn=false; target=p; }
       if(target>HANDOFF) d*=HANDOFF_GAIN;
       target=clamp(target+d,0,1);
-    }else if(target+d>=HANDOFF){
-      wantOn=true; target=Math.max(HANDOFF,p);
-    }else{
-      target=target+d;
-    }
+    }else if(target+d>=HANDOFF) toEnd();
+    else target=target+d;
     schedule();
   }
   function toEnd(){
-    if(loaded) target=1;
-    else{ wantOn=true; target=Math.max(HANDOFF,p); }
+    dir=1; lastInput=performance.now();
+    if(run) return;
+    if(loaded) startRun();
+    else{ wantOn=true; target=Math.max(INSIDE,p); }
     schedule();
   }
   function onPointer(e){
