@@ -2566,9 +2566,10 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
 #view-cs-onboarding .ic2 blockquote{margin:0;font-family:var(--sr);font-style:italic;font-size:1.156rem;
   line-height:1.4;color:var(--ink);border-left:2px solid var(--line);padding-left:12px;font-variant-numeric:lining-nums;}
 @media (max-width:660px){#view-cs-onboarding .ic2{grid-template-columns:5px minmax(0,1fr);}
-#view-cs-onboarding .ic2 > .shot2{padding:16px 18px 0;}
+#view-cs-onboarding .ic2 > .shot2{margin-left:-20px;padding:16px 18px 0 38px;}
 #view-cs-onboarding .ic2 > .shot2 img{width:150px;height:210px;}
-#view-cs-onboarding .ic2 > .body2{padding:14px 18px 16px;}}
+#view-cs-onboarding .ic2:not(.nofig) > .rail{grid-row:1 / span 2;}
+#view-cs-onboarding .ic2 > .body2{grid-column:2;padding:14px 18px 16px;}}
 
 /* ---------- insight callout ---------- */
 #view-cs-onboarding .insight{background:var(--warn-soft);border-left:3px solid var(--warn);
