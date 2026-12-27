@@ -1990,6 +1990,29 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
 .pcard-visual.pv-spring{background:#a9cbd8 url("assets/img/scene-spring-84201a19.webp") center bottom/cover no-repeat}
 .pcard-visual.pv-lake img,.pcard-visual.pv-spring img{box-sizing:border-box;padding:11% 0 0 11%;filter:drop-shadow(0 10px 26px rgba(18,38,70,.42))}
 
+/* ══ HERO SCENE ══
+   Painted countryside rising from the lower corners. Two masks: one fades it up
+   into the page, the other keeps an oval of clear page around the text. */
+.hero-scene{
+  position:absolute;left:0;right:0;bottom:0;height:58%;z-index:1;pointer-events:none;
+  background:url("assets/img/hero-hills-988f7a53.webp") center bottom/cover no-repeat;
+  --up:linear-gradient(to bottom,transparent 4%,rgba(0,0,0,.12) 18%,rgba(0,0,0,.55) 40%,#000 62%);
+  --clear:radial-gradient(ellipse 50% 94% at 50% 24%,transparent 56%,rgba(0,0,0,.10) 64%,rgba(0,0,0,.38) 75%,rgba(0,0,0,.76) 88%,#000 100%);
+  -webkit-mask-image:var(--up),var(--clear);-webkit-mask-composite:source-in;
+  mask-image:var(--up),var(--clear);mask-composite:intersect;
+}
+/* the two corner captions sit on grass now, so each gets a small page-coloured chip */
+.hero-caption-bl,.hero-scroll-br{background:rgba(253,251,247,.88);color:#5f554a;border-radius:100px;padding:6px 14px}
+.hero-caption-bl{left:40px;bottom:30px}.hero-scroll-br{right:40px;bottom:30px}
+.scroll-tick{height:16px}
+/* phones and tablets: the text fills the width, so the scene is a low strip under it */
+@media (max-width:960px){
+  .hero-scene{height:30%;--clear:linear-gradient(#000,#000);--up:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.30) 34%,#000 78%)}
+}
+/* ══ CARD MOTION ══ each phone or screen is its own layer; the script at the end
+   lifts them into place as the card scrolls in. Without it they stand at rest. */
+.pcard-visual .ph{position:absolute;inset:0;display:block}
+
 /* ══ MOBILE NAV ══
    .nav-links is display:none below 960px and there was no replacement, so on a phone
    or a narrow laptop window the site had no navigation at all — the only way out of a
@@ -3150,6 +3173,7 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
   <!-- Grid bg -->
   <div class="hero-bg" style="position:absolute;inset:0;z-index:0"></div>
   <div id="hero-pixels" aria-hidden="true"></div>
+  <div class="hero-scene" aria-hidden="true"></div>
 
   <!-- Floating decorative objects -->
 
@@ -3232,7 +3256,9 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
             <button class="pcard-cta" onclick="navigate('cs-onboarding')">View Case Study <span class="arrow">→</span></button>
         </div>
         <div class="pcard-visual pv-hills">
-          <img src="assets/img/card-onboarding-phones-2f93aa31.webp" alt="Three phones showing apna onboarding: choosing your experience level, picking the work you do, and the profile ready screen"/>
+          <span class="ph ph-1"><img src="assets/img/card-phone-1-8dae010a.webp" alt="Three phones showing apna onboarding: choosing your experience level, picking the work you do, and the profile ready screen"/></span>
+          <span class="ph ph-2"><img src="assets/img/card-phone-2-5b1489ad.webp" alt=""/></span>
+          <span class="ph ph-3"><img src="assets/img/card-phone-3-31096439.webp" alt=""/></span>
         </div>
       </div>
     </div>
@@ -3255,7 +3281,7 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
             <button class="pcard-cta" onclick="navigate('cs-ai-hiring')">View Case Study <span class="arrow">→</span></button>
         </div>
         <div class="pcard-visual is-fit is-br pv-lake">
-          <img src="assets/img/card-ai-laptop-e644ef19.webp" alt="Select your AI Agent — the AI Calling Agent set-up step in apnaHire"/>
+          <span class="ph"><img src="assets/img/card-ai-laptop-e644ef19.webp" alt="Select your AI Agent — the AI Calling Agent set-up step in apnaHire"/></span>
         </div>
       </div>
     </div>
@@ -3309,7 +3335,7 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
             <button class="pcard-cta is-soon" disabled aria-disabled="true">Coming Soon</button>
         </div>
         <div class="pcard-visual is-fit is-br pv-spring">
-          <img src="assets/img/card-onlyrounds-screen-0c1d8a96.webp" alt="OnlyRounds AI interview screen: the candidate and the AI interviewer side by side"/>
+          <span class="ph"><img src="assets/img/card-onlyrounds-screen-0c1d8a96.webp" alt="OnlyRounds AI interview screen: the candidate and the AI interviewer side by side"/></span>
           <div class="pcard-soon" aria-hidden="true">Coming Soon</div>
         </div>
       </div>
@@ -6412,6 +6438,48 @@ function downloadResume(){
    flow is connected end to end whether or not the frames are wired in Figma.
    Sources are read off the existing <img> elements, so nothing is downloaded
    and the standalone build gains no extra bytes. */
+</script>
+<script>
+/* Project cards: the mockups rise into place as each card scrolls into view and
+   settle softly. Phones move by different amounts; the desktop screens glide in
+   from the corner they bleed off. Each card runs on its own. */
+(function(){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  /* start pose: x and y as a share of the card's size, scale, tilt, and the point it scales from */
+  var POSE={
+    'pv-hills':[{x:0,y:.24,s:.95,r:-5,o:'21% 100%'},{x:0,y:.36,s:1.12,r:0,o:'50% 100%'},{x:0,y:.20,s:.95,r:5,o:'79% 100%'}],
+    'pv-lake':[{x:.07,y:.30,s:1.10,r:0,o:'100% 100%'}],
+    'pv-spring':[{x:.07,y:.30,s:1.10,r:0,o:'100% 100%'}]
+  };
+  Object.keys(POSE).forEach(function(name){
+    var card=document.querySelector('.'+name),P=POSE[name]; if(!card) return;
+    var el=[].slice.call(card.querySelectorAll('.ph')); if(el.length!==P.length) return;
+    el.forEach(function(e,i){e.style.transformOrigin=P[i].o;});
+    var cur=null,raf=0,last=0,seen=false;
+    function goal(){
+      var r=card.getBoundingClientRect(),v=innerHeight,a=v*.98,b=Math.max(v*.5-r.height*.5,v*.08);
+      return Math.min(1,Math.max(0,(a-r.top)/(a-b)));
+    }
+    function draw(){
+      var w=card.offsetWidth,h=card.offsetHeight,k=1-cur;
+      el.forEach(function(e,i){var p=P[i];
+        e.style.transform=k<.0008?'none':'translate3d('+(p.x*k*w).toFixed(2)+'px,'+(p.y*k*h).toFixed(2)+'px,0) rotate('+(p.r*k).toFixed(3)+'deg) scale('+(1+(p.s-1)*k).toFixed(4)+')';});
+    }
+    function tick(now){
+      raf=0; if(!card.offsetHeight) return;
+      var g=goal(),dt=Math.min(64,now-last||16); last=now;
+      if(cur===null) cur=g;
+      cur+=(g-cur)*(1-Math.exp(-dt/210)); if(Math.abs(g-cur)<.0008) cur=g;
+      draw(); if(cur!==g&&seen) raf=requestAnimationFrame(tick);
+    }
+    function wake(){ if(seen&&!raf){last=performance.now();raf=requestAnimationFrame(tick);} }
+    if('IntersectionObserver' in window){
+      new IntersectionObserver(function(x){seen=x[x.length-1].isIntersecting;
+        if(seen) wake(); else {cur=null; if(raf){cancelAnimationFrame(raf);raf=0;}}},{rootMargin:'120px 0px'}).observe(card);
+    } else seen=true;
+    addEventListener('scroll',wake,{passive:true}); addEventListener('resize',wake); wake();
+  });
+})();
 </script>
 </body>
 </html>
