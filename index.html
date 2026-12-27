@@ -2013,6 +2013,12 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
    lifts them into place as the card scrolls in. Without it they stand at rest. */
 .pcard-visual .ph{position:absolute;inset:0;display:block}
 
+/* ══ PAINTED FIELDS ══ part of "Where I've Been": the fields rise out of the section's own beige under the last role.
+   The section's outer edges stay crisp */
+.ap-timeline{position:relative;isolation:isolate;padding-bottom:max(18vw,150px)}
+.ap-timeline .tl-row:last-child{border-bottom-color:transparent}
+.tl-fields{position:absolute;z-index:-1;left:0;right:0;bottom:0;height:max(19.5vw,165px);background:url("assets/img/about-fields-fb52e6e8.webp") center calc(100% + max(2vw,14px))/max(100%,760px) auto no-repeat;-webkit-mask-image:linear-gradient(transparent,rgba(0,0,0,.3) 18%,rgba(0,0,0,.8) 38%,#000 52%);mask-image:linear-gradient(transparent,rgba(0,0,0,.3) 18%,rgba(0,0,0,.8) 38%,#000 52%);pointer-events:none}
+
 /* ══ MOBILE NAV ══
    .nav-links is display:none below 960px and there was no replacement, so on a phone
    or a narrow laptop window the site had no navigation at all — the only way out of a
@@ -3597,6 +3603,7 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
 
   <!-- WHERE I'VE BEEN -->
   <div class="ap-timeline">
+    <div class="tl-fields" aria-hidden="true"></div>
     <div class="sec-label">4+ years</div>
     <h2 class="sec-h">Where I've Been</h2>
     <div class="tl-row">
