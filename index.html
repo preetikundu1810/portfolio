@@ -2036,6 +2036,50 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
   .nav-cta{padding:8px 14px;font-size:11.5px}
 }
 
+
+/* ── homepage: journey line and work cards ── */
+.jr{position:relative;display:inline-block;font-family:'Caveat',cursive;font-weight:700;font-size:1.45em;line-height:.8;color:#5868a2;padding:0 .08em;}
+.jr svg{position:absolute;left:0;bottom:-.3em;width:100%;height:.26em;opacity:.75;}
+/* work: two cards side by side, the third runs end to end */
+#work h2{text-wrap:balance;}
+.work-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:44px;max-width:1464px;margin:0 auto;padding-bottom:120px;}
+.pcard-wrap .pcard-deco{display:none;}
+.pcard{border-radius:28px;scroll-margin-top:124px;box-shadow:0 1px 2px rgba(26,23,20,.05),0 16px 46px rgba(26,23,20,.07);}
+.pcard-visual{width:auto;margin:16px 16px 0;border-radius:18px;}
+.pcard:hover .pcard-visual img{transform:none;}
+.pcard-body{padding:36px 40px 42px;}
+.pcard-top{display:contents;}
+.pcard-title{font-size:clamp(30px,2.9vw,42px);line-height:1.08;font-weight:600;margin-bottom:14px;text-wrap:balance;}
+.pcard-desc{font-size:16px;line-height:1.6;max-width:46ch;color:#4e473f;display:block;overflow:visible;margin-bottom:32px;}
+.pcard-desc b{display:none;}
+.pcard-metrics{margin-top:auto;gap:48px;border-top:0;padding-top:0;margin-bottom:32px;}
+.pcard-metric-n{font-size:34px;white-space:nowrap;}
+.pcard-metric-l{font-size:13px;letter-spacing:0;text-transform:none;color:#6b6055;margin-top:8px;}
+.pcard-cta{padding:14px 26px;font-size:14px;letter-spacing:0;text-transform:none;}
+.pcard-cta.is-soon{font-size:13px;padding:9px 15px;letter-spacing:0;color:#6b6055;}
+.pcard-visual[data-go]{cursor:pointer;}
+.pcard-soon{display:none;}
+/* the phones and the laptop sit a touch lower in their pictures */
+.pcard-visual.pv-hills .ph,.pcard-visual.pv-lake .ph{top:3.5%;bottom:-3.5%;}
+/* both desktop screens start on the same line, at every width and through the whole scroll animation */
+.pcard-visual.pv-lake img,.pcard-visual.pv-spring img{padding:10.5% 0 0 15.8%;}
+@media(min-width:861px){
+  .pcard-wrap:nth-child(3){grid-column:1/-1;}
+  .pcard-wrap:nth-child(3) .pcard-inner{grid-template-columns:calc(50% + 22px) minmax(0,1fr);grid-template-rows:auto;min-height:0;}
+  .pcard-wrap:nth-child(3) .pcard-visual{order:0;margin:16px 16px 16px 0;height:auto;min-height:0;aspect-ratio:auto;align-self:stretch;}
+  /* the picture starts at the second card's white edge; the screen inside keeps the second screen's line */
+  .pcard-visual.pv-spring img{padding-top:0;padding-left:calc(15.8% + 8.8px);}
+  .pcard-visual.pv-spring .ph{right:-30px;transform-origin:calc(15.8% + 8.8px) 100%!important;}
+  .pcard-wrap:nth-child(3) .pcard-body{padding:48px 40px;}
+  .pcard-wrap:nth-child(3) .pcard-title{font-size:clamp(32px,3.3vw,48px);}
+}
+@media(min-width:861px) and (max-width:1180px){.work-cards{padding-left:28px!important;padding-right:28px!important;gap:28px;}.pcard-body{padding:28px 26px 32px;}.pcard-metrics{gap:30px;}.pcard-wrap:nth-child(3) .pcard-inner{grid-template-columns:calc(50% + 14px) minmax(0,1fr);}.pcard-wrap:nth-child(3) .pcard-body{padding:34px 26px;}}
+@media(max-width:860px){
+  .work-cards{grid-template-columns:minmax(0,1fr);padding:0 16px 80px!important;gap:32px;}
+  .pcard{border-radius:24px;}.pcard-visual{margin:12px 12px 0;min-height:0;border-radius:15px;}
+  .pcard-body{padding:26px 24px 30px;}
+  .pcard-metrics{gap:32px;flex-wrap:wrap;margin-bottom:26px;}.pcard-desc{margin-bottom:24px;}
+}
 </style>
 <style>
 /* ===== apna onboarding case study — all selectors scoped to #view-cs-onboarding ===== */
@@ -3187,7 +3231,7 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
       <span class="hero-h-l1">Hey there, I'm Preeti,</span>
       <span class="hero-h-l2"><span class="hero-typed" id="heroTyped"></span><span class="hero-caret">|</span></span>
     </h1>
-    <p class="hero-copy">A product designer with <em class="hc-hl">4+ years of experience</em> turning complex problems into products that people love to use.</p>
+    <p class="hero-copy">A product designer with <em class="hc-hl">4+ years of experience</em>, on a <span class="jr">journey<svg viewBox="0 0 120 9" preserveAspectRatio="none" aria-hidden="true"><path d="M1 2.5q59 4 118 0M1 7q59 4 118 0" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M4 1v8M14 1.5v8M24 2v7M34 2.3v7M44 2.6v7M54 2.8v7M64 2.8v7M74 2.6v7M84 2.3v7M94 2v7M104 1.5v8M114 1v8" stroke="currentColor" stroke-width="1"/></svg></span> of turning complex problems into products that people love to use.</p>
     <div class="hero-creds">
       <span class="hero-creds-line cl-apna">Currently at <img fetchpriority="high" class="hero-cred-logo" src="assets/img/05-00ac37c8.webp" alt="Apna" style="height:44px"/><span class="anno anno-apna" aria-hidden="true"><span class="anno-text">India's fastest-growing<br>unicorn startup</span><svg class="anno-sq" width="124" height="46" viewBox="0 0 124 46" fill="none"><path d="M5 22 Q18 8 30 22 Q42 36 54 20 Q66 6 80 22 Q90 33 107 27" stroke="#5868a2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M107 27 L95 21 M107 27 L99 36" stroke="#5868a2" stroke-width="3" stroke-linecap="round"/></svg></span></span>
       <span class="hero-creds-line cl-foundit">Previously at <img fetchpriority="high" class="hero-cred-logo" src="assets/img/06-745340c1.webp" alt="Foundit" style="height:22px"/><span class="anno anno-foundit" aria-hidden="true"><svg class="anno-rise" width="56" height="56" viewBox="0 0 56 56" fill="none"><path d="M42 50 Q41 25 20 9" stroke="#5868a2" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9 L15 20 M20 9 L31 13" stroke="#5868a2" stroke-width="3" stroke-linecap="round"/></svg><span class="anno-text-sm">formerly Monster.com</span></span></span>
@@ -3238,19 +3282,14 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
   <div class="work-cards">
 
     <!-- CARD 01 — Onboarding Revamp (coming soon) -->
-    <div class="pcard sr">
+    <div class="pcard sr" id="w-onb">
       <div class="pcard-inner">
         <div class="pcard-body">
           <div class="pcard-top">
-            <div class="pcard-cat">Candidate Journey · Onboarding · Apna</div>
-            <h3 class="pcard-title">Onboarding Revamp</h3>
-            <p class="pcard-desc">Reimagined the candidate onboarding journey, smoothing first-time setup so seekers reach their first meaningful action faster and with less drop-off.</p>
+            <h3 class="pcard-title">A shorter sign up for every job seeker</h3>
+            <p class="pcard-desc"><b>Problem</b>A third of the people who logged in never finished the form.</p>
           </div>
-          <div class="pcard-metrics">
-            <div class="pcard-metric"><div class="pcard-metric-n">11&thinsp;→&thinsp;7</div><div class="pcard-metric-l">Steps in<br/>the flow</div></div>
-            <div class="pcard-metric"><div class="pcard-metric-n">+8<span class="pcard-metric-u">%</span></div><div class="pcard-metric-l">Overall Onboarding<br/>Increase</div></div>
-          </div>
-        
+          <div class="pcard-metrics"><div class="pcard-metric"><div class="pcard-metric-n">70&thinsp;→&thinsp;76<span class="pcard-metric-u">%</span></div><div class="pcard-metric-l">Sign up completion,<br/>best test result</div></div><div class="pcard-metric"><div class="pcard-metric-n">11&thinsp;→&thinsp;7</div><div class="pcard-metric-l">Steps in<br/>the flow</div></div></div>
             <button class="pcard-cta" onclick="navigate('cs-onboarding')">View Case Study <span class="arrow">→</span></button>
         </div>
         <div class="pcard-visual pv-hills">
@@ -3262,20 +3301,14 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
     </div>
 
     <!-- CARD 02 — AI Hiring Assistant (live) -->
-    <div class="pcard sr">
+    <div class="pcard sr" id="w-ai">
       <div class="pcard-inner">
         <div class="pcard-body">
           <div class="pcard-top">
-            <div class="pcard-cat">AI Hiring · Employer Platform · Apna</div>
-            <h3 class="pcard-title">AI Hiring Assistant</h3>
-            <p class="pcard-desc">Turned an AI screening SKU into an embedded hiring workflow. It gives recruiters explainable evidence they can act on, not a black-box verdict, while keeping them in control of every decision.</p>
+            <h3 class="pcard-title">An AI agent that screens applicants for recruiters</h3>
+            <p class="pcard-desc"><b>Problem</b>Recruiters spent 4 to 6 hours a day calling 50 applicants.</p>
           </div>
-          <div class="pcard-metrics">
-            <div class="pcard-metric"><div class="pcard-metric-n">24×7</div><div class="pcard-metric-l">Candidate<br/>Calling</div></div>
-            <div class="pcard-metric"><div class="pcard-metric-n">~34%</div><div class="pcard-metric-l">Action on<br/>AI Fit</div></div>
-            <div class="pcard-metric"><div class="pcard-metric-n">1.7 min</div><div class="pcard-metric-l">Time to<br/>Act</div></div>
-          </div>
-        
+          <div class="pcard-metrics"><div class="pcard-metric"><div class="pcard-metric-n">~34%</div><div class="pcard-metric-l">Action on<br/>AI Fit</div></div><div class="pcard-metric"><div class="pcard-metric-n">1.7 min</div><div class="pcard-metric-l">Time to<br/>act</div></div></div>
             <button class="pcard-cta" onclick="navigate('cs-ai-hiring')">View Case Study <span class="arrow">→</span></button>
         </div>
         <div class="pcard-visual is-fit is-br pv-lake">
@@ -3316,20 +3349,14 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
     -->
 
     <!-- CARD 05 — OnlyRounds (coming soon) -->
-    <div class="pcard sr">
+    <div class="pcard sr" id="w-or">
       <div class="pcard-inner">
         <div class="pcard-body">
           <div class="pcard-top">
-            <div class="pcard-cat">0→1 Product · Enterprise AI · Apna</div>
-            <h3 class="pcard-title">OnlyRounds</h3>
-            <p class="pcard-desc">Designed a source-agnostic, enterprise-grade AI hiring platform that screens and interviews candidates across every sourcing channel. Built solo from concept to launch, with humans kept in control of decisions.</p>
+            <h3 class="pcard-title">AI interviews for candidates from any source</h3>
+            <p class="pcard-desc"><b>Problem</b>Only 10 to 20% of enterprise candidates came from apna. The rest were screened by hand.</p>
           </div>
-          <div class="pcard-metrics">
-            <div class="pcard-metric"><div class="pcard-metric-n">~80%</div><div class="pcard-metric-l">Connection Rate<br/>(vs ~40% human)</div></div>
-            <div class="pcard-metric"><div class="pcard-metric-n">2×</div><div class="pcard-metric-l">Recruiter<br/>Productivity</div></div>
-            <div class="pcard-metric"><div class="pcard-metric-n">0→1</div><div class="pcard-metric-l">Platform<br/>Built Solo</div></div>
-          </div>
-        
+          <div class="pcard-metrics"><div class="pcard-metric"><div class="pcard-metric-n">~80%</div><div class="pcard-metric-l">Connection rate<br/>(vs ~40% human)</div></div><div class="pcard-metric"><div class="pcard-metric-n">2×</div><div class="pcard-metric-l">Recruiter<br/>productivity</div></div></div>
             <button class="pcard-cta is-soon" disabled aria-disabled="true">Coming Soon</button>
         </div>
         <div class="pcard-visual is-fit is-br pv-spring">
@@ -6381,8 +6408,8 @@ function downloadResume(){
   /* start pose: x and y as a share of the card's size, scale, tilt, and the point it scales from */
   var POSE={
     'pv-hills':[{x:0,y:.24,s:.95,r:-5,o:'21% 100%'},{x:0,y:.36,s:1.12,r:0,o:'50% 100%'},{x:0,y:.20,s:.95,r:5,o:'79% 100%'}],
-    'pv-lake':[{x:.07,y:.30,s:1.10,r:0,o:'100% 100%'}],
-    'pv-spring':[{x:.07,y:.30,s:1.10,r:0,o:'100% 100%'}]
+    'pv-lake':[{x:0,y:.30,s:1.10,r:0,o:'15.8% 100%'}],
+    'pv-spring':[{x:0,y:.30,s:1.10,r:0,o:'15.8% 100%'}]
   };
   Object.keys(POSE).forEach(function(name){
     var card=document.querySelector('.'+name),P=POSE[name]; if(!card) return;
@@ -6412,6 +6439,11 @@ function downloadResume(){
     } else seen=true;
     addEventListener('scroll',wake,{passive:true}); addEventListener('resize',wake); wake();
   });
+})();
+</script>
+<script>
+(function(){
+  [['w-onb','cs-onboarding'],['w-ai','cs-ai-hiring']].forEach(function(x){var v=document.querySelector('#'+x[0]+' .pcard-visual');v.dataset.go=1;v.addEventListener('click',function(){navigate(x[1])})});
 })();
 </script>
 </body>
