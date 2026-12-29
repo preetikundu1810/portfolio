@@ -2989,6 +2989,18 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
 
 <!-- LOADER -->
 <div id="loader">
+<script>
+/* On a slow connection the train is visible before its own script has arrived.
+   Hold the page still and remember any scrolling until the ride picks it up. */
+(function(){
+  var m=window.matchMedia; if(!m||m('(prefers-reduced-motion:reduce)').matches||m('(max-width:768px) and (pointer:coarse)').matches) return;
+  var E=window.__trEarly={d:0,stop:function(){ removeEventListener('wheel',w,{passive:false}); removeEventListener('keydown',k); window.__trEarly=null; return E.d; }};
+  function w(e){ e.preventDefault(); var d=e.deltaY; if(e.deltaMode===1) d*=16; else if(e.deltaMode===2) d*=innerHeight; E.d+=Math.max(-120,Math.min(120,d))*0.00125; }
+  function k(e){ if(/^(ArrowDown|PageDown| |Enter)$/.test(e.key)){ e.preventDefault(); E.d+=0.17; } }
+  document.body.style.overflow='hidden';
+  addEventListener('wheel',w,{passive:false}); addEventListener('keydown',k);
+})();
+</script>
   <div id="tr-stage" aria-hidden="true">
     <div id="tr-camera">
       <div id="tr-int">
@@ -3177,6 +3189,535 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
   </div>
   <div id="tr-hint"><span>scroll to step aboard</span></div>
 </div>
+<script>
+/* ══ TRAIN LOADING SCREEN — driver ══
+   Wheel / swipe / arrow keys accumulate a 0..1 target; the painted progress
+   eases toward it, so the motion stays smooth however coarse the input is.
+   Only transform and opacity are ever written, so this can never invalidate
+   layout. Listeners live only for the life of the loading screen and are
+   removed on reveal, so nothing is left hijacking the wheel afterwards.
+   THE RULE: once the train is moving it can only come to rest in two places,
+   the platform it started from or the portfolio. It never waits for a further
+   scroll, for an image or for the network. Do not add a third resting place or
+   a loading gate here: every "the scroll gets stuck" report came from one.
+   This script sits straight after the train's own markup, ahead of the rest of
+   the page, so the train answers the first scroll even on a slow connection.
+   Nothing below the loader exists yet when it runs: look things up when needed. */
+(function(){
+  var loader=document.getElementById('loader');
+  var stage=document.getElementById('tr-stage');
+  var cam=document.getElementById('tr-camera');
+  var world=document.getElementById('tr-world');
+  var ext=document.getElementById('tr-ext');
+  var inte=document.getElementById('tr-int');
+  var scrim=document.getElementById('tr-scrim');
+  var cap=document.getElementById('tr-cap');
+  var hint=document.getElementById('tr-hint');
+  function home(){ return document.getElementById('view-home'); }
+  /* startSite() is defined at the end of the page, which may still be arriving */
+  function begin(){
+    if(started) return; started=true;
+    if(typeof startSite==='function') startSite();
+    else document.addEventListener('DOMContentLoaded',function(){ startSite(); });
+  }
+  var HANDOFF=0.70;            /* where the carriage gives way to the portfolio */
+  var started=false;           /* startSite() fired once, at the handoff */
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+  /* phones take the simple loading screen, not the carriage. A narrow window on
+     a computer is not a phone: it has a mouse or trackpad and gets the ride. */
+  var phone=!!(window.matchMedia&&matchMedia('(max-width:768px) and (pointer:coarse)').matches);
+  var armed=!!(loader&&stage&&cam&&world&&hint&&ext&&inte&&scrim)&&!reduce&&!phone;
+
+  var finished=!armed, revealed=false;
+  var car=document.getElementById('tr-car');
+  var p=0, target=0, EXT_MAX=8, INT={s0:.64,s1:1.18,a:0,b:0,cx:0}, rafId=0, ty=0, deadRaf=null;
+  var mx=0, my=0, lx=0, ly=0;   /* cursor target and its eased follower */
+
+  function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+  function inertTargets(){
+    var t=[],n=document.getElementById('nav');
+    if(n) t.push(n);
+    [].push.apply(t,[].slice.call(document.querySelectorAll('.view')));
+    return t;
+  }
+
+  function reveal(){
+    if(revealed) return; revealed=true;
+    detach();
+    document.body.style.overflow='';
+    /* the carriage always opens onto the top of the portfolio, never partway in */
+    window.scrollTo(0,0);
+    begin();
+    /* land the crossfade exactly: site at rest, loading screen out of the way */
+    inertTargets().forEach(function(el){ el.removeAttribute('inert'); });
+    window.__siteReady=true;
+    var site=home(); if(site){ site.style.transform=''; site.style.opacity=''; }
+    if(loader){
+      if(loader.classList.contains('m-mode')){
+        /* startSite() has just added .hide, which runs curtainUp. Taking the
+           layer out immediately would cut that off, so wait for it. */
+        setTimeout(function(){ loader.style.opacity='0'; loader.style.display='none'; },1000);
+      } else { loader.style.opacity='0'; loader.style.display='none'; }
+    }
+    /* One way only. Re-entry (armReentry, below) used to pull anyone who
+       scrolled up at the top of the home view back into the carriage, which
+       read as a bug to someone just looking for the nav. It stays defined but
+       is no longer armed. */
+  }
+  function maybeReveal(){ if(finished) reveal(); }
+  if(!armed){
+    if(phone&&loader) loader.classList.add('m-mode');
+    var go=function(){
+      if(document.readyState!=='complete') return false;
+      setTimeout(reveal,860); return true;      /* reveal() is idempotent */
+    };
+    if(!go()){
+      window.addEventListener('load',go);
+      document.addEventListener('readystatechange',go);
+      setTimeout(reveal,8000);
+    }
+    return;
+  }
+
+  /* the centre window is 660x510 of the 1600x1000 carriage — zoom far enough
+     that it alone covers the viewport, which is where the motion starts */
+  /* The doorway is 300x494 of the 1600x1000 exterior. Work out how far that
+     plate has to scale for the doorway alone to cover the viewport — that is
+     the point at which you are through the door — and anchor both layers on
+     the doorway centre so the dolly flies straight at it rather than past it. */
+  function measure(){
+    var W=stage.clientWidth, H=stage.clientHeight;
+    if(!W||!H) return;
+    var k=Math.max(W/1600,H/1000);                 /* the 'slice' scale factor */
+    var m=Math.max(W/(300*k), H/(494*k))*1.15;     /* a little past, to clear the frame */
+    if(isFinite(m)&&m>1) EXT_MAX=m;
+    /* Seen from the platform the interior has to be drawn at the door's own
+       scale: .64 puts its floor (923 on that plate) on the sill (790) and shows
+       about three seats across the opening, as a real door would. INT holds the
+       vertical shift at the start and at the end of the approach. */
+    var oy=(H-1000*k)/2;
+    INT.k=k; INT.cx=W/2;
+    INT.a=k*(790-INT.s0*923)-INT.s0*oy;
+    INT.b=(oy+410*k)*(1-INT.s1);
+    var ox=((W-1600*k)/2+800*k)/W*100;
+    /* the interior's window centre in px, so a CSS scale about it is identical
+       to narrowing the viewBox about (800,410) */
+    if(inte) inte.style.transformOrigin='0 0';   /* paint() writes the full matrix */
+    /* the exterior is xMidYMin, so its vertical offset is 0 and the doorway
+       centre sits at 479k; the interior is still xMidYMid and pivots on its
+       own window centre at 410 */
+    /* ext no longer uses a transform; its zoom is driven by the viewBox in
+       paint(), so the compositor is never asked for an oversized texture. */
+    /* inte is no longer transformed either; the interior zooms via #tr-car's
+       viewBox so the painted plate is sampled at full resolution each frame
+       instead of being a texture rasterised once and then scaled up. */
+  }
+
+  /* Writing a viewBox is not a cheap property change: it re-renders the whole
+     SVG, and for these two that means resampling full-bleed photographic plates
+     across the viewport. Both were being rewritten on every frame at hundredth-
+     of-a-unit precision, even while the zoom was barely moving — the interior
+     only travels .64x to 1.18x across the entire approach, so almost every one
+     of those rewrites redrew a 4320x2160 plate to land it less than a pixel
+     from where it already was. That is the work that outruns the tile raster
+     and leaves the compositor assembling a frame from several.
+
+     So quantise: round to a tenth of a user unit, which is under a fifth of a
+     device pixel at this size, and skip the write when nothing changed. The
+     geometry is identical to the eye; the number of full re-renders during the
+     approach drops by most of its count. */
+  var lastOp={};
+  /* Same idea as setVB, for opacity. These sit full-bleed inside a tiled layer,
+     so every write is a full-viewport paint invalidation; at three decimals that
+     was one per frame each, for differences nobody can see. */
+  function setOp(el,key,v){
+    var s=v.toFixed(2);
+    if(lastOp[key]===s) return;
+    lastOp[key]=s;
+    el.style.opacity=s;
+  }
+  var lastVB={};
+  function setVB(el,key,x,y,w,h){
+    var s=x.toFixed(1)+' '+y.toFixed(1)+' '+w.toFixed(1)+' '+h.toFixed(1);
+    if(lastVB[key]===s) return;
+    lastVB[key]=s;
+    el.setAttribute('viewBox',s);
+  }
+
+  function paint(){
+    if(revealed) return;
+    /* Everything eases by elapsed time, not by frame count, so a slow frame
+       costs one frame and never slows the walk down. A long gap (a hidden tab)
+       counts as one ordinary frame. */
+    var now=performance.now(), dt=now-lastT; lastT=now;
+    if(!(dt>0)||dt>250) dt=16.7;
+    var pWas=p;
+    if(run){
+      /* the run-out: position is a function of the clock, not of input. It
+         leaves at the speed you were already moving, so there is no stop
+         between the walk and the handoff, and comes to rest at the end. */
+      var k=clamp((now-run.t0)/run.dur,0,1), k2=k*k, k3=k2*k;
+      p=run.p0+(1-run.p0)*(3*k2-2*k3)+run.m0*(k3-2*k2+k); target=1;
+      if(k>=1){ p=1; run=null; }
+    }else{
+      glide(dt);
+      p+=(target-p)*(1-Math.exp(-dt/136));
+      if(Math.abs(target-p)<0.0005) p=target;
+    }
+    vel=vel*0.5+0.5*(p-pWas)/dt;
+    /* cursor look-around: eased toward where the pointer is, never self-moving */
+    var lk=1-Math.exp(-dt/177); lx+=(mx-lx)*lk; ly+=(my-ly)*lk;
+
+    /* Phase A — the approach: platform, through the doorway, inside. */
+    var t=clamp((p-0.04)/(HANDOFF-0.04),0,1);
+    /* Eases in, but is still moving when it ends. Coming to a full stop here and
+       starting again for the handoff was a visible hitch at the door. */
+    var e=t*t*(2.4-1.4*t);
+    /* exponential growth is what a constant walking pace actually looks like */
+    var es=Math.pow(EXT_MAX,e);
+    var fade=clamp((e-0.74)/0.22,0,1);          /* the frame clears the screen */
+
+    /* Phase B — the handoff: the dolly keeps going straight through the window
+       and the portfolio takes its place. One continuous move, no slide, and no
+       second scroll needed: at f=1 the site is fully settled. */
+    /* It begins while the approach is still finishing, so the two movements
+       overlap and there is no moment between them when nothing moves. */
+    var f=clamp((p-0.62)/0.38,0,1);
+    var fe=f*f*(3-2*f);
+    var is=Math.pow(2.6,fe);       /* on top of the approach's own scale */
+
+    /* Zoom the exterior through its own viewBox rather than a CSS transform.
+       scale(es) on a will-change:transform SVG asks Chrome to rasterise an
+       ~11,700px texture at full zoom; past the GPU max texture size it paints
+       only some tiles, which is the fragmentation seen on reverse scroll.
+       Narrowing the viewBox by 1/es around the doorway centre (800,543) is
+       geometrically identical and re-renders vectors at native resolution. */
+    /* Once the frame has cleared the screen the exterior is fully transparent,
+       but it was still being re-rastered every frame — five photographic plates
+       resampled at up to eight times size, which is the most expensive stretch
+       of the whole move and exactly where the compositor started handing back
+       tiles rasterised from different frames. That mismatch is the tearing.
+       Taking it out of the tree while it is invisible removes the work with no
+       visual difference at all, and it comes straight back on the way out. */
+    if(fade>=1){
+      if(ext.style.display!=='none') ext.style.display='none';
+    }else{
+      if(ext.style.display==='none') ext.style.display='';
+      setVB(ext,'e',800-800/es,543-543/es,1600/es,1000/es);
+      ext.style.opacity=(1-fade).toFixed(3);
+    }
+    /* viewBox window equivalent to scale(is) about the interior window centre
+       (800,410) under xMidYMid slice. Scaling the wrapping div made Chrome
+       rasterise the plate once and stretch it — that was the blur. */
+    /* Two ways to zoom the interior, chosen by which one the eye can tell apart.
+       Rewriting the viewBox re-renders the SVG, which means resampling a plate
+       drawn at about 4100 device px — per frame, inside a tiled layer. That is
+       the work the tile raster loses to, and the approach is where you scroll
+       back and forth, so it is where the tearing shows.
+
+       Across the whole approach the interior only travels .64x to 1.18x. A
+       texture stretched by 1.18x is indistinguishable, and a CSS scale is a
+       compositor operation: no re-render, nothing for the raster to fall behind
+       on. So the approach scales, and the run-out — where the zoom reaches 3x
+       and a stretched texture would genuinely go soft — keeps the viewBox. */
+    if(car){
+      /* The interior sits a fixed distance behind the door, so as you walk up
+         to the door it grows more slowly than the frame does: true perspective,
+         from .64 at the platform to 1.18 inside. The scale stays on through the
+         handoff: dropping it there made the country outside jump in size. */
+      var r=INT.s1/INT.s0, q=(r-1)/(1-r/EXT_MAX);
+      var s=INT.s0*(1+q)/(1+q/es);
+      var y=INT.a+(INT.b-INT.a)*(s-INT.s0)/(INT.s1-INT.s0);
+      if(inte) inte.style.transform='matrix('+s.toFixed(4)+',0,0,'+s.toFixed(4)+','+(INT.cx*(1-s)).toFixed(2)+','+y.toFixed(2)+')';
+      if(f<=0) setVB(car,'c',0,0,1600,1000);
+      else setVB(car,'c',800-800/is,410-410/is,1600/is,1000/is);
+    }
+    /* the interior stays fully opaque and the whole loading screen fades as one
+       layer — fading it separately let the stage's ink ground show through as a
+       grey wash over the portfolio */
+    /* Two decimal places, and only when it actually changes. At three decimals
+       this fired on essentially every frame, and each one invalidated a
+       full-viewport paint for a change far below what any screen can show. */
+    setOp(scrim,'s',clamp(0.12*(1-e*1.4),0,1));
+    cam.style.transform='translate3d('+(lx*0.7).toFixed(3)+'%,'+(ly*0.5).toFixed(3)+'%,0)';
+    world.style.transform='translate3d('+(-30*e+lx*2.4).toFixed(3)+'%,'+(ly*1.5).toFixed(3)+'%,0)';
+    setOp(hint,'h',clamp(1-p*7,0,1));
+    /* the line appears once you are actually inside, not while it is still a
+       postage stamp seen through the doorway */
+    if(cap) setOp(cap,'c',clamp((e-0.52)/0.34,0,1));
+    setOp(loader,'l',1-fe);
+    /* The site is never faded — only eased down out of a slight overscale. Fading
+       both it and the loading screen multiplied the two opacities and left the
+       portfolio washed out through the middle of the crossfade. */
+    var site=home(); if(site) site.style.transform='scale('+(1+0.05*(1-fe)).toFixed(4)+')';
+    /* reveal the hero underneath as the crossfade begins, so it is already
+       alive by the time it is fully visible */
+    if(f>0) begin();
+
+    /* Hand over as soon as the train has faded from sight, not when the easing
+       has crept to its last decimal: that tail held on to the wheel for about
+       0.4s with the portfolio already in full view. */
+    if(target>=1&&fe>=0.99){ finished=true; maybeReveal(); return; }
+    /* while the run-out is playing, the next frame is driven by the clock, not
+       by any remaining distance to a target — ask for it unconditionally */
+    if(run||(go&&target>0)||Math.abs(target-p)>0.0005||Math.abs(mx-lx)>0.002||Math.abs(my-ly)>0.002) schedule();
+    else settle();
+  }
+  /* The backstop. Everything above reduces the chance of the compositor
+     returning a frame built from several rasters, but under a hard enough
+     flick it can still happen for a frame or two. What actually reaches the
+     visitor as a bug is a mismatch that then sits there, because once the
+     motion stops nothing invalidates the layer again and the bad tile is the
+     last thing drawn. So when the motion settles, drop the camera's compositor
+     layer and let it be rebuilt from the current state: one clean raster of
+     the frame you are actually looking at. A transient tear stays transient. */
+  /* The previous version of this wrote willChange to 'auto' and back to '' in
+     one task and leaned on an offsetHeight read to "force it". That read
+     flushes layout, which is not compositing, and the two style writes coalesce
+     into no net change — so it invalidated nothing and the broken frame sat
+     there exactly as before. Two things actually move the needle, and this does
+     both: re-render the content (clearing the dedupe cache makes the next paint
+     rewrite both viewBoxes, and a real attribute change is an invalidation the
+     compositor cannot skip), and drop the layer across frame boundaries so the
+     toggle survives style coalescing.
+
+     `settled` stops the loop this would otherwise make: paint() calls settle()
+     when it comes to rest, and settle() calls paint(). Any new input clears it
+     so the next rest settles again. */
+  var settleT=null, settled=false;
+  function settle(){
+    if(settled) return;
+    clearTimeout(settleT);
+    settleT=setTimeout(function(){
+      if(revealed) return;
+      settled=true;
+      lastVB={}; lastOp={};          /* next paint rewrites everything */
+      paint();                       /* one unhurried, complete re-render at rest */
+      if(!cam) return;
+      cam.style.willChange='auto';   /* drop the layer... */
+      requestAnimationFrame(function(){
+        requestAnimationFrame(function(){
+          if(cam&&!revealed) cam.style.willChange='';   /* ...and rebuild it */
+        });
+      });
+    },130);
+  }
+
+  /* Cancel and re-arm rather than latching a boolean: if a queued frame never
+     runs, a latch would kill the animation permanently with no way back. */
+  function schedule(){
+    if(!armed||revealed) return;       /* a late image load must not restart it once the site is up */
+    if(rafId) cancelAnimationFrame(rafId);
+    rafId=requestAnimationFrame(function(){ rafId=0; paint(); });
+  }
+
+  /* Scrolling starts the walk and sets its pace; it is never needed to keep it
+     going. After a deliberate push the target also moves by itself, so a harder
+     scroll arrives sooner and a gentle one still arrives. Scrolling back turns
+     the walk round, and it carries on to the platform in the same way. */
+  var CRUISE=0.34/1000;          /* progress per ms with no input at all */
+  var START=0.0125;              /* about 10px: a brush of the trackpad is not a push */
+  var go=0;                      /* 1 walking in, -1 walking back, 0 on the platform */
+  function glide(dt){
+    if(!go) return;
+    target+=go*CRUISE*dt;
+    if(target<=0){ target=0; go=0; }
+    else if(target>=HANDOFF) startRun();
+  }
+  /* The last resort. If anything at all stops the frames from being drawn, the
+     visitor still gets the portfolio. */
+  var watch=null;
+  function arrive(){ if(!revealed&&go>0){ finished=true; reveal(); } }
+  /* How much of a pull the crossfade takes in reverse, relative to the walk
+     down the platform. At full gain two notches threw you back through the
+     entire handoff; geared down it takes about six. */
+  var HANDOFF_GAIN=0.35;
+  var RUN_MS=1300;               /* a full run-out, handoff to rest */
+  var run=null;
+  var lastT=0, vel=0, lastInput=0, dir=1, turn=0;
+  function startRun(){
+    var left=1-p, dur=clamp(RUN_MS*left/(1-HANDOFF),900,2000);
+    /* m0 is the starting speed; three times the distance is the most a cubic
+       can take without overshooting */
+    run={t0:performance.now(), p0:p, dur:dur, m0:clamp(vel*dur,0,3*left)};
+    go=1; target=1;
+  }
+  function advance(d){
+    if(!d) return;
+    settled=false;                   /* fresh input: the next rest must settle again */
+    var now=performance.now();
+    /* A trackpad sends stray pixels the wrong way, mostly as a finger lifts.
+       Turning round takes a deliberate push (about 14px); less is ignored, or
+       a twitch could call off the handoff half way. */
+    if((d>0?1:-1)!==dir&&go){
+      if(now-lastInput>250) turn=0;
+      turn+=d; lastInput=now;
+      if(Math.abs(turn)<0.0175){ schedule(); return; }
+      d=turn;
+    }
+    turn=0; dir=d>0?1:-1; lastInput=now;
+    if(run&&d>0) return;             /* already on its way; nothing to add */
+    if(d<0){
+      if(run){ run=null; target=p; }
+      if(target>HANDOFF) d*=HANDOFF_GAIN;
+      target=clamp(target+d,0,1);
+      go=target>0?-1:0;
+      clearTimeout(watch); watch=null;
+    }else if(target+d>=HANDOFF){ toEnd(); return; }
+    else{ target=target+d; if(target>=START) head(); }
+    schedule();
+  }
+  function head(){ go=1; if(!watch) watch=setTimeout(arrive,7000); }
+  function toEnd(){
+    dir=1; lastInput=performance.now();
+    head();
+    if(!run) startRun();
+    schedule();
+  }
+  function onPointer(e){
+    mx=clamp((e.clientX/innerWidth-0.5)*2,-1,1);
+    my=clamp((e.clientY/innerHeight-0.5)*2,-1,1);
+    schedule();
+  }
+
+  /* Wheel input, normalised. deltaMode 1 reports lines and 2 reports pages, so
+     a mouse that uses either was advancing a fraction of what a pixel mouse did.
+     One event is also capped, so a violent flick cannot skip the whole approach.
+     This changes only how much input the animation needs, not the animation. */
+  function wheelPx(e){
+    var d=e.deltaY;
+    if(e.deltaMode===1) d*=16;                 /* lines  -> px  */
+    else if(e.deltaMode===2) d*=innerHeight;   /* pages  -> px  */
+    return Math.max(-120, Math.min(120, d));
+  }
+  function onWheel(e){ e.preventDefault(); advance(wheelPx(e)*0.00125); }
+  function onTouchStart(e){ ty=e.touches[0]?e.touches[0].clientY:0; }
+  function onTouchMove(e){
+    e.preventDefault();
+    var y=e.touches[0]?e.touches[0].clientY:ty;
+    advance((ty-y)*0.0019); ty=y;
+  }
+  function onKey(e){
+    if(e.key==='ArrowDown'||e.key==='PageDown'||e.key===' '||e.key==='Spacebar'){e.preventDefault();advance(0.17);}
+    else if(e.key==='ArrowUp'||e.key==='PageUp'){e.preventDefault();advance(-0.17);}
+    else if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();toEnd();}
+  }
+  function onResize(){ measure(); schedule(); }
+
+  function detach(){
+    clearTimeout(deadRaf);
+    clearTimeout(settleT);
+    clearTimeout(watch);
+    if(rafId) cancelAnimationFrame(rafId);
+    removeEventListener('pointermove',onPointer);
+    removeEventListener('wheel',onWheel,{passive:false});
+    removeEventListener('touchstart',onTouchStart);
+    removeEventListener('touchmove',onTouchMove,{passive:false});
+    removeEventListener('keydown',onKey);
+    removeEventListener('resize',onResize);
+  }
+  function attach(){
+    addEventListener('wheel',onWheel,{passive:false});
+    addEventListener('touchstart',onTouchStart,{passive:true});
+    addEventListener('touchmove',onTouchMove,{passive:false});
+    addEventListener('keydown',onKey);
+    addEventListener('pointermove',onPointer,{passive:true});
+    addEventListener('resize',onResize,{passive:true});
+  }
+
+  /* Going back. After the reveal, an upward push from the very top of the home
+     view brings the loading screen back at the end of its travel and hands the
+     input straight to it, so the same gesture keeps pulling you back into the
+     carriage. Only a fresh gesture counts: the tail of a momentum scroll that
+     carried you up to the top must not yank you into the train. */
+  var lastWheelAt=0, reentryArmedAt=0, reTy=0, reTouchFromTop=false;
+  function atHomeTop(){
+    var site=home(); return site&&site.classList.contains('active')&&(window.scrollY||document.documentElement.scrollTop)<=0;
+  }
+  function onReWheel(e){
+    var now=Date.now(), gap=now-lastWheelAt;
+    lastWheelAt=now;
+    if(e.deltaY>=0||!atHomeTop()||gap<200||now-reentryArmedAt<400) return;
+    e.preventDefault();
+    rearm(wheelPx(e)*0.00125);
+  }
+  function onReTouchStart(e){
+    reTy=e.touches[0]?e.touches[0].clientY:0;
+    reTouchFromTop=atHomeTop();
+  }
+  function onReTouchMove(e){
+    if(!reTouchFromTop||!atHomeTop()) return;
+    var y=e.touches[0]?e.touches[0].clientY:reTy;
+    if(y-reTy<12) return;                 /* a deliberate pull down, not a tap */
+    e.preventDefault();
+    ty=y;
+    rearm(-(y-reTy)*0.0019);
+  }
+  function onReKey(e){
+    if((e.key==='ArrowUp'||e.key==='PageUp')&&atHomeTop()){ e.preventDefault(); rearm(-0.17); }
+  }
+  function armReentry(){
+    reentryArmedAt=Date.now();
+    addEventListener('wheel',onReWheel,{passive:false});
+    addEventListener('touchstart',onReTouchStart,{passive:true});
+    addEventListener('touchmove',onReTouchMove,{passive:false});
+    addEventListener('keydown',onReKey);
+  }
+  function disarmReentry(){
+    removeEventListener('wheel',onReWheel,{passive:false});
+    removeEventListener('touchstart',onReTouchStart);
+    removeEventListener('touchmove',onReTouchMove,{passive:false});
+    removeEventListener('keydown',onReKey);
+  }
+  function rearm(d){
+    disarmReentry();
+    revealed=false; finished=false;
+    window.__siteReady=false;
+    document.body.style.overflow='hidden';
+    inertTargets().forEach(function(el){ el.setAttribute('inert',''); });
+    if(loader) loader.style.display='';
+    p=1; target=1;
+    measure();
+    attach();
+    advance(d);
+  }
+
+  /* The browser restores the previous scroll offset on reload. overflow:hidden
+     hides that while the carriage is up, but the offset is still applied, so
+     the moment reveal() restores overflow the page is already partway down the
+     portfolio. Take the restore into our own hands. */
+  if('scrollRestoration' in history) history.scrollRestoration='manual';
+  document.body.style.overflow='hidden';
+  loader.classList.add('tr-mode');
+  /* Clicks used to fall straight through the loading screen to the hero,
+     and Tab+Enter reached the Download Resume button regardless. `inert`
+     takes the page out of hit-testing AND the focus order until reveal. */
+  function shut(){ if(!revealed) inertTargets().forEach(function(el){ el.setAttribute('inert',''); }); }
+  shut(); document.addEventListener('DOMContentLoaded',shut);
+  measure();
+  paint();
+  attach();
+  var early=window.__trEarly?window.__trEarly.stop():0;
+  if(early>0) advance(early);      /* scrolled before the ride was ready: go now */
+
+  /* No timed auto-reveal — nothing yanks the page away while you are looking at
+     it. This fires only if the frame loop is genuinely dead. Browsers draw no
+     frames at all for a tab that is in the background or fully covered, which
+     is not a fault: the five seconds only count while the page can be seen, or
+     a tab opened behind another one loses its train before anybody looks. */
+  var rafAlive=false;
+  requestAnimationFrame(function(){ rafAlive=true; });
+  function checkFrames(){
+    clearTimeout(deadRaf);
+    if(rafAlive||revealed||document.hidden) return;
+    deadRaf=setTimeout(function(){
+      if(!rafAlive&&!document.hidden){ finished=true; maybeReveal(); }
+    },5000);
+  }
+  document.addEventListener('visibilitychange',checkFrames);
+  checkFrames();
+})();
+</script>
 
 <!-- NAV -->
 <nav id="nav">
@@ -5449,513 +5990,6 @@ function startSite(){
       .forEach(id=>{const el=document.getElementById(id);if(el)el.classList.add('show');});
   },1700);
 }
-/* ══ TRAIN LOADING SCREEN — driver ══
-   Wheel / swipe / arrow keys accumulate a 0..1 target; the painted progress
-   eases toward it, so the motion stays smooth however coarse the input is.
-   Only transform and opacity are ever written, so this can never invalidate
-   layout. Listeners live only for the life of the loading screen and are
-   removed on reveal, so nothing is left hijacking the wheel afterwards.
-   THE RULE: once the train is moving it can only come to rest in two places,
-   the platform it started from or the portfolio. It never waits for a further
-   scroll, for an image or for the network. Do not add a third resting place or
-   a loading gate here: every "the scroll gets stuck" report came from one. */
-(function(){
-  var loader=document.getElementById('loader');
-  var stage=document.getElementById('tr-stage');
-  var cam=document.getElementById('tr-camera');
-  var world=document.getElementById('tr-world');
-  var ext=document.getElementById('tr-ext');
-  var inte=document.getElementById('tr-int');
-  var scrim=document.getElementById('tr-scrim');
-  var cap=document.getElementById('tr-cap');
-  var hint=document.getElementById('tr-hint');
-  var site=document.getElementById('view-home');
-  var HANDOFF=0.70;            /* where the carriage gives way to the portfolio */
-  var started=false;           /* startSite() fired once, at the handoff */
-  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
-  /* phones take the simple loading screen, not the carriage */
-  var phone=!!(window.matchMedia&&matchMedia('(max-width:768px)').matches);
-  var armed=!!(loader&&stage&&cam&&world&&hint&&ext&&inte&&scrim)&&!reduce&&!phone;
-
-  var finished=!armed, revealed=false;
-  var car=document.getElementById('tr-car');
-  var p=0, target=0, EXT_MAX=8, INT={s0:.64,s1:1.18,a:0,b:0,cx:0}, rafId=0, ty=0, deadRaf=null;
-  var mx=0, my=0, lx=0, ly=0;   /* cursor target and its eased follower */
-
-  function clamp(v,a,b){return v<a?a:(v>b?b:v);}
-  function inertTargets(){
-    var t=[],n=document.getElementById('nav');
-    if(n) t.push(n);
-    [].push.apply(t,[].slice.call(document.querySelectorAll('.view')));
-    return t;
-  }
-
-  function reveal(){
-    if(revealed) return; revealed=true;
-    detach();
-    document.body.style.overflow='';
-    /* the carriage always opens onto the top of the portfolio, never partway in */
-    window.scrollTo(0,0);
-    if(!started){ started=true; startSite(); }
-    /* land the crossfade exactly: site at rest, loading screen out of the way */
-    inertTargets().forEach(function(el){ el.removeAttribute('inert'); });
-    window.__siteReady=true;
-    if(site){ site.style.transform=''; site.style.opacity=''; }
-    if(loader){
-      if(loader.classList.contains('m-mode')){
-        /* startSite() has just added .hide, which runs curtainUp. Taking the
-           layer out immediately would cut that off, so wait for it. */
-        setTimeout(function(){ loader.style.opacity='0'; loader.style.display='none'; },1000);
-      } else { loader.style.opacity='0'; loader.style.display='none'; }
-    }
-    /* One way only. Re-entry (armReentry, below) used to pull anyone who
-       scrolled up at the top of the home view back into the carriage, which
-       read as a bug to someone just looking for the nav. It stays defined but
-       is no longer armed. */
-  }
-  function maybeReveal(){ if(finished) reveal(); }
-  if(!armed){
-    if(phone&&loader) loader.classList.add('m-mode');
-    var go=function(){
-      if(document.readyState!=='complete') return false;
-      setTimeout(reveal,860); return true;      /* reveal() is idempotent */
-    };
-    if(!go()){
-      window.addEventListener('load',go);
-      document.addEventListener('readystatechange',go);
-      setTimeout(reveal,8000);
-    }
-    return;
-  }
-
-  /* the centre window is 660x510 of the 1600x1000 carriage — zoom far enough
-     that it alone covers the viewport, which is where the motion starts */
-  /* The doorway is 300x494 of the 1600x1000 exterior. Work out how far that
-     plate has to scale for the doorway alone to cover the viewport — that is
-     the point at which you are through the door — and anchor both layers on
-     the doorway centre so the dolly flies straight at it rather than past it. */
-  function measure(){
-    var W=stage.clientWidth, H=stage.clientHeight;
-    if(!W||!H) return;
-    var k=Math.max(W/1600,H/1000);                 /* the 'slice' scale factor */
-    var m=Math.max(W/(300*k), H/(494*k))*1.15;     /* a little past, to clear the frame */
-    if(isFinite(m)&&m>1) EXT_MAX=m;
-    /* Seen from the platform the interior has to be drawn at the door's own
-       scale: .64 puts its floor (923 on that plate) on the sill (790) and shows
-       about three seats across the opening, as a real door would. INT holds the
-       vertical shift at the start and at the end of the approach. */
-    var oy=(H-1000*k)/2;
-    INT.k=k; INT.cx=W/2;
-    INT.a=k*(790-INT.s0*923)-INT.s0*oy;
-    INT.b=(oy+410*k)*(1-INT.s1);
-    var ox=((W-1600*k)/2+800*k)/W*100;
-    /* the interior's window centre in px, so a CSS scale about it is identical
-       to narrowing the viewBox about (800,410) */
-    if(inte) inte.style.transformOrigin='0 0';   /* paint() writes the full matrix */
-    /* the exterior is xMidYMin, so its vertical offset is 0 and the doorway
-       centre sits at 479k; the interior is still xMidYMid and pivots on its
-       own window centre at 410 */
-    /* ext no longer uses a transform; its zoom is driven by the viewBox in
-       paint(), so the compositor is never asked for an oversized texture. */
-    /* inte is no longer transformed either; the interior zooms via #tr-car's
-       viewBox so the painted plate is sampled at full resolution each frame
-       instead of being a texture rasterised once and then scaled up. */
-  }
-
-  /* Writing a viewBox is not a cheap property change: it re-renders the whole
-     SVG, and for these two that means resampling full-bleed photographic plates
-     across the viewport. Both were being rewritten on every frame at hundredth-
-     of-a-unit precision, even while the zoom was barely moving — the interior
-     only travels .64x to 1.18x across the entire approach, so almost every one
-     of those rewrites redrew a 4320x2160 plate to land it less than a pixel
-     from where it already was. That is the work that outruns the tile raster
-     and leaves the compositor assembling a frame from several.
-
-     So quantise: round to a tenth of a user unit, which is under a fifth of a
-     device pixel at this size, and skip the write when nothing changed. The
-     geometry is identical to the eye; the number of full re-renders during the
-     approach drops by most of its count. */
-  var lastOp={};
-  /* Same idea as setVB, for opacity. These sit full-bleed inside a tiled layer,
-     so every write is a full-viewport paint invalidation; at three decimals that
-     was one per frame each, for differences nobody can see. */
-  function setOp(el,key,v){
-    var s=v.toFixed(2);
-    if(lastOp[key]===s) return;
-    lastOp[key]=s;
-    el.style.opacity=s;
-  }
-  var lastVB={};
-  function setVB(el,key,x,y,w,h){
-    var s=x.toFixed(1)+' '+y.toFixed(1)+' '+w.toFixed(1)+' '+h.toFixed(1);
-    if(lastVB[key]===s) return;
-    lastVB[key]=s;
-    el.setAttribute('viewBox',s);
-  }
-
-  function paint(){
-    if(revealed) return;
-    /* Everything eases by elapsed time, not by frame count, so a slow frame
-       costs one frame and never slows the walk down. A long gap (a hidden tab)
-       counts as one ordinary frame. */
-    var now=performance.now(), dt=now-lastT; lastT=now;
-    if(!(dt>0)||dt>250) dt=16.7;
-    var pWas=p;
-    if(run){
-      /* the run-out: position is a function of the clock, not of input. It
-         leaves at the speed you were already moving, so there is no stop
-         between the walk and the handoff, and comes to rest at the end. */
-      var k=clamp((now-run.t0)/run.dur,0,1), k2=k*k, k3=k2*k;
-      p=run.p0+(1-run.p0)*(3*k2-2*k3)+run.m0*(k3-2*k2+k); target=1;
-      if(k>=1){ p=1; run=null; }
-    }else{
-      glide(dt);
-      p+=(target-p)*(1-Math.exp(-dt/136));
-      if(Math.abs(target-p)<0.0005) p=target;
-    }
-    vel=vel*0.5+0.5*(p-pWas)/dt;
-    /* cursor look-around: eased toward where the pointer is, never self-moving */
-    var lk=1-Math.exp(-dt/177); lx+=(mx-lx)*lk; ly+=(my-ly)*lk;
-
-    /* Phase A — the approach: platform, through the doorway, inside. */
-    var t=clamp((p-0.04)/(HANDOFF-0.04),0,1);
-    /* Eases in, but is still moving when it ends. Coming to a full stop here and
-       starting again for the handoff was a visible hitch at the door. */
-    var e=t*t*(2.4-1.4*t);
-    /* exponential growth is what a constant walking pace actually looks like */
-    var es=Math.pow(EXT_MAX,e);
-    var fade=clamp((e-0.74)/0.22,0,1);          /* the frame clears the screen */
-
-    /* Phase B — the handoff: the dolly keeps going straight through the window
-       and the portfolio takes its place. One continuous move, no slide, and no
-       second scroll needed: at f=1 the site is fully settled. */
-    /* It begins while the approach is still finishing, so the two movements
-       overlap and there is no moment between them when nothing moves. */
-    var f=clamp((p-0.62)/0.38,0,1);
-    var fe=f*f*(3-2*f);
-    var is=Math.pow(2.6,fe);       /* on top of the approach's own scale */
-
-    /* Zoom the exterior through its own viewBox rather than a CSS transform.
-       scale(es) on a will-change:transform SVG asks Chrome to rasterise an
-       ~11,700px texture at full zoom; past the GPU max texture size it paints
-       only some tiles, which is the fragmentation seen on reverse scroll.
-       Narrowing the viewBox by 1/es around the doorway centre (800,543) is
-       geometrically identical and re-renders vectors at native resolution. */
-    /* Once the frame has cleared the screen the exterior is fully transparent,
-       but it was still being re-rastered every frame — five photographic plates
-       resampled at up to eight times size, which is the most expensive stretch
-       of the whole move and exactly where the compositor started handing back
-       tiles rasterised from different frames. That mismatch is the tearing.
-       Taking it out of the tree while it is invisible removes the work with no
-       visual difference at all, and it comes straight back on the way out. */
-    if(fade>=1){
-      if(ext.style.display!=='none') ext.style.display='none';
-    }else{
-      if(ext.style.display==='none') ext.style.display='';
-      setVB(ext,'e',800-800/es,543-543/es,1600/es,1000/es);
-      ext.style.opacity=(1-fade).toFixed(3);
-    }
-    /* viewBox window equivalent to scale(is) about the interior window centre
-       (800,410) under xMidYMid slice. Scaling the wrapping div made Chrome
-       rasterise the plate once and stretch it — that was the blur. */
-    /* Two ways to zoom the interior, chosen by which one the eye can tell apart.
-       Rewriting the viewBox re-renders the SVG, which means resampling a plate
-       drawn at about 4100 device px — per frame, inside a tiled layer. That is
-       the work the tile raster loses to, and the approach is where you scroll
-       back and forth, so it is where the tearing shows.
-
-       Across the whole approach the interior only travels .64x to 1.18x. A
-       texture stretched by 1.18x is indistinguishable, and a CSS scale is a
-       compositor operation: no re-render, nothing for the raster to fall behind
-       on. So the approach scales, and the run-out — where the zoom reaches 3x
-       and a stretched texture would genuinely go soft — keeps the viewBox. */
-    if(car){
-      /* The interior sits a fixed distance behind the door, so as you walk up
-         to the door it grows more slowly than the frame does: true perspective,
-         from .64 at the platform to 1.18 inside. The scale stays on through the
-         handoff: dropping it there made the country outside jump in size. */
-      var r=INT.s1/INT.s0, q=(r-1)/(1-r/EXT_MAX);
-      var s=INT.s0*(1+q)/(1+q/es);
-      var y=INT.a+(INT.b-INT.a)*(s-INT.s0)/(INT.s1-INT.s0);
-      if(inte) inte.style.transform='matrix('+s.toFixed(4)+',0,0,'+s.toFixed(4)+','+(INT.cx*(1-s)).toFixed(2)+','+y.toFixed(2)+')';
-      if(f<=0) setVB(car,'c',0,0,1600,1000);
-      else setVB(car,'c',800-800/is,410-410/is,1600/is,1000/is);
-    }
-    /* the interior stays fully opaque and the whole loading screen fades as one
-       layer — fading it separately let the stage's ink ground show through as a
-       grey wash over the portfolio */
-    /* Two decimal places, and only when it actually changes. At three decimals
-       this fired on essentially every frame, and each one invalidated a
-       full-viewport paint for a change far below what any screen can show. */
-    setOp(scrim,'s',clamp(0.12*(1-e*1.4),0,1));
-    cam.style.transform='translate3d('+(lx*0.7).toFixed(3)+'%,'+(ly*0.5).toFixed(3)+'%,0)';
-    world.style.transform='translate3d('+(-30*e+lx*2.4).toFixed(3)+'%,'+(ly*1.5).toFixed(3)+'%,0)';
-    setOp(hint,'h',clamp(1-p*7,0,1));
-    /* the line appears once you are actually inside, not while it is still a
-       postage stamp seen through the doorway */
-    if(cap) setOp(cap,'c',clamp((e-0.52)/0.34,0,1));
-    setOp(loader,'l',1-fe);
-    /* The site is never faded — only eased down out of a slight overscale. Fading
-       both it and the loading screen multiplied the two opacities and left the
-       portfolio washed out through the middle of the crossfade. */
-    if(site) site.style.transform='scale('+(1+0.05*(1-fe)).toFixed(4)+')';
-    /* reveal the hero underneath as the crossfade begins, so it is already
-       alive by the time it is fully visible */
-    if(f>0&&!started){ started=true; startSite(); }
-
-    /* Hand over as soon as the train has faded from sight, not when the easing
-       has crept to its last decimal: that tail held on to the wheel for about
-       0.4s with the portfolio already in full view. */
-    if(target>=1&&fe>=0.99){ finished=true; maybeReveal(); return; }
-    /* while the run-out is playing, the next frame is driven by the clock, not
-       by any remaining distance to a target — ask for it unconditionally */
-    if(run||(go&&target>0)||Math.abs(target-p)>0.0005||Math.abs(mx-lx)>0.002||Math.abs(my-ly)>0.002) schedule();
-    else settle();
-  }
-  /* The backstop. Everything above reduces the chance of the compositor
-     returning a frame built from several rasters, but under a hard enough
-     flick it can still happen for a frame or two. What actually reaches the
-     visitor as a bug is a mismatch that then sits there, because once the
-     motion stops nothing invalidates the layer again and the bad tile is the
-     last thing drawn. So when the motion settles, drop the camera's compositor
-     layer and let it be rebuilt from the current state: one clean raster of
-     the frame you are actually looking at. A transient tear stays transient. */
-  /* The previous version of this wrote willChange to 'auto' and back to '' in
-     one task and leaned on an offsetHeight read to "force it". That read
-     flushes layout, which is not compositing, and the two style writes coalesce
-     into no net change — so it invalidated nothing and the broken frame sat
-     there exactly as before. Two things actually move the needle, and this does
-     both: re-render the content (clearing the dedupe cache makes the next paint
-     rewrite both viewBoxes, and a real attribute change is an invalidation the
-     compositor cannot skip), and drop the layer across frame boundaries so the
-     toggle survives style coalescing.
-
-     `settled` stops the loop this would otherwise make: paint() calls settle()
-     when it comes to rest, and settle() calls paint(). Any new input clears it
-     so the next rest settles again. */
-  var settleT=null, settled=false;
-  function settle(){
-    if(settled) return;
-    clearTimeout(settleT);
-    settleT=setTimeout(function(){
-      if(revealed) return;
-      settled=true;
-      lastVB={}; lastOp={};          /* next paint rewrites everything */
-      paint();                       /* one unhurried, complete re-render at rest */
-      if(!cam) return;
-      cam.style.willChange='auto';   /* drop the layer... */
-      requestAnimationFrame(function(){
-        requestAnimationFrame(function(){
-          if(cam&&!revealed) cam.style.willChange='';   /* ...and rebuild it */
-        });
-      });
-    },130);
-  }
-
-  /* Cancel and re-arm rather than latching a boolean: if a queued frame never
-     runs, a latch would kill the animation permanently with no way back. */
-  function schedule(){
-    if(!armed||revealed) return;       /* a late image load must not restart it once the site is up */
-    if(rafId) cancelAnimationFrame(rafId);
-    rafId=requestAnimationFrame(function(){ rafId=0; paint(); });
-  }
-
-  /* Scrolling starts the walk and sets its pace; it is never needed to keep it
-     going. After a deliberate push the target also moves by itself, so a harder
-     scroll arrives sooner and a gentle one still arrives. Scrolling back turns
-     the walk round, and it carries on to the platform in the same way. */
-  var CRUISE=0.34/1000;          /* progress per ms with no input at all */
-  var START=0.0125;              /* about 10px: a brush of the trackpad is not a push */
-  var go=0;                      /* 1 walking in, -1 walking back, 0 on the platform */
-  function glide(dt){
-    if(!go) return;
-    target+=go*CRUISE*dt;
-    if(target<=0){ target=0; go=0; }
-    else if(target>=HANDOFF) startRun();
-  }
-  /* The last resort. If anything at all stops the frames from being drawn, the
-     visitor still gets the portfolio. */
-  var watch=null;
-  function arrive(){ if(!revealed&&go>0){ finished=true; reveal(); } }
-  /* How much of a pull the crossfade takes in reverse, relative to the walk
-     down the platform. At full gain two notches threw you back through the
-     entire handoff; geared down it takes about six. */
-  var HANDOFF_GAIN=0.35;
-  var RUN_MS=1300;               /* a full run-out, handoff to rest */
-  var run=null;
-  var lastT=0, vel=0, lastInput=0, dir=1, turn=0;
-  function startRun(){
-    var left=1-p, dur=clamp(RUN_MS*left/(1-HANDOFF),900,2000);
-    /* m0 is the starting speed; three times the distance is the most a cubic
-       can take without overshooting */
-    run={t0:performance.now(), p0:p, dur:dur, m0:clamp(vel*dur,0,3*left)};
-    go=1; target=1;
-  }
-  function advance(d){
-    if(!d) return;
-    settled=false;                   /* fresh input: the next rest must settle again */
-    var now=performance.now();
-    /* A trackpad sends stray pixels the wrong way, mostly as a finger lifts.
-       Turning round takes a deliberate push (about 14px); less is ignored, or
-       a twitch could call off the handoff half way. */
-    if((d>0?1:-1)!==dir&&go){
-      if(now-lastInput>250) turn=0;
-      turn+=d; lastInput=now;
-      if(Math.abs(turn)<0.0175){ schedule(); return; }
-      d=turn;
-    }
-    turn=0; dir=d>0?1:-1; lastInput=now;
-    if(run&&d>0) return;             /* already on its way; nothing to add */
-    if(d<0){
-      if(run){ run=null; target=p; }
-      if(target>HANDOFF) d*=HANDOFF_GAIN;
-      target=clamp(target+d,0,1);
-      go=target>0?-1:0;
-      clearTimeout(watch); watch=null;
-    }else if(target+d>=HANDOFF){ toEnd(); return; }
-    else{ target=target+d; if(target>=START) head(); }
-    schedule();
-  }
-  function head(){ go=1; if(!watch) watch=setTimeout(arrive,7000); }
-  function toEnd(){
-    dir=1; lastInput=performance.now();
-    head();
-    if(!run) startRun();
-    schedule();
-  }
-  function onPointer(e){
-    mx=clamp((e.clientX/innerWidth-0.5)*2,-1,1);
-    my=clamp((e.clientY/innerHeight-0.5)*2,-1,1);
-    schedule();
-  }
-
-  /* Wheel input, normalised. deltaMode 1 reports lines and 2 reports pages, so
-     a mouse that uses either was advancing a fraction of what a pixel mouse did.
-     One event is also capped, so a violent flick cannot skip the whole approach.
-     This changes only how much input the animation needs, not the animation. */
-  function wheelPx(e){
-    var d=e.deltaY;
-    if(e.deltaMode===1) d*=16;                 /* lines  -> px  */
-    else if(e.deltaMode===2) d*=innerHeight;   /* pages  -> px  */
-    return Math.max(-120, Math.min(120, d));
-  }
-  function onWheel(e){ e.preventDefault(); advance(wheelPx(e)*0.00125); }
-  function onTouchStart(e){ ty=e.touches[0]?e.touches[0].clientY:0; }
-  function onTouchMove(e){
-    e.preventDefault();
-    var y=e.touches[0]?e.touches[0].clientY:ty;
-    advance((ty-y)*0.0019); ty=y;
-  }
-  function onKey(e){
-    if(e.key==='ArrowDown'||e.key==='PageDown'||e.key===' '||e.key==='Spacebar'){e.preventDefault();advance(0.17);}
-    else if(e.key==='ArrowUp'||e.key==='PageUp'){e.preventDefault();advance(-0.17);}
-    else if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();toEnd();}
-  }
-  function onResize(){ measure(); schedule(); }
-
-  function detach(){
-    clearTimeout(deadRaf);
-    clearTimeout(settleT);
-    clearTimeout(watch);
-    if(rafId) cancelAnimationFrame(rafId);
-    removeEventListener('pointermove',onPointer);
-    removeEventListener('wheel',onWheel,{passive:false});
-    removeEventListener('touchstart',onTouchStart);
-    removeEventListener('touchmove',onTouchMove,{passive:false});
-    removeEventListener('keydown',onKey);
-    removeEventListener('resize',onResize);
-  }
-  function attach(){
-    addEventListener('wheel',onWheel,{passive:false});
-    addEventListener('touchstart',onTouchStart,{passive:true});
-    addEventListener('touchmove',onTouchMove,{passive:false});
-    addEventListener('keydown',onKey);
-    addEventListener('pointermove',onPointer,{passive:true});
-    addEventListener('resize',onResize,{passive:true});
-  }
-
-  /* Going back. After the reveal, an upward push from the very top of the home
-     view brings the loading screen back at the end of its travel and hands the
-     input straight to it, so the same gesture keeps pulling you back into the
-     carriage. Only a fresh gesture counts: the tail of a momentum scroll that
-     carried you up to the top must not yank you into the train. */
-  var lastWheelAt=0, reentryArmedAt=0, reTy=0, reTouchFromTop=false;
-  function atHomeTop(){
-    return site&&site.classList.contains('active')&&(window.scrollY||document.documentElement.scrollTop)<=0;
-  }
-  function onReWheel(e){
-    var now=Date.now(), gap=now-lastWheelAt;
-    lastWheelAt=now;
-    if(e.deltaY>=0||!atHomeTop()||gap<200||now-reentryArmedAt<400) return;
-    e.preventDefault();
-    rearm(wheelPx(e)*0.00125);
-  }
-  function onReTouchStart(e){
-    reTy=e.touches[0]?e.touches[0].clientY:0;
-    reTouchFromTop=atHomeTop();
-  }
-  function onReTouchMove(e){
-    if(!reTouchFromTop||!atHomeTop()) return;
-    var y=e.touches[0]?e.touches[0].clientY:reTy;
-    if(y-reTy<12) return;                 /* a deliberate pull down, not a tap */
-    e.preventDefault();
-    ty=y;
-    rearm(-(y-reTy)*0.0019);
-  }
-  function onReKey(e){
-    if((e.key==='ArrowUp'||e.key==='PageUp')&&atHomeTop()){ e.preventDefault(); rearm(-0.17); }
-  }
-  function armReentry(){
-    reentryArmedAt=Date.now();
-    addEventListener('wheel',onReWheel,{passive:false});
-    addEventListener('touchstart',onReTouchStart,{passive:true});
-    addEventListener('touchmove',onReTouchMove,{passive:false});
-    addEventListener('keydown',onReKey);
-  }
-  function disarmReentry(){
-    removeEventListener('wheel',onReWheel,{passive:false});
-    removeEventListener('touchstart',onReTouchStart);
-    removeEventListener('touchmove',onReTouchMove,{passive:false});
-    removeEventListener('keydown',onReKey);
-  }
-  function rearm(d){
-    disarmReentry();
-    revealed=false; finished=false;
-    window.__siteReady=false;
-    document.body.style.overflow='hidden';
-    inertTargets().forEach(function(el){ el.setAttribute('inert',''); });
-    if(loader) loader.style.display='';
-    p=1; target=1;
-    measure();
-    attach();
-    advance(d);
-  }
-
-  /* The browser restores the previous scroll offset on reload. overflow:hidden
-     hides that while the carriage is up, but the offset is still applied, so
-     the moment reveal() restores overflow the page is already partway down the
-     portfolio. Take the restore into our own hands. */
-  if('scrollRestoration' in history) history.scrollRestoration='manual';
-  document.body.style.overflow='hidden';
-  loader.classList.add('tr-mode');
-  /* Clicks used to fall straight through the loading screen to the hero,
-     and Tab+Enter reached the Download Resume button regardless. `inert`
-     takes the page out of hit-testing AND the focus order until reveal. */
-  inertTargets().forEach(function(el){ el.setAttribute('inert',''); });
-  measure();
-  paint();
-  attach();
-
-  /* No timed auto-reveal — nothing yanks the page away while you are looking at
-     it. This fires only if the frame loop is genuinely dead, in which case the
-     animation could never run at all and showing the site is the only option. */
-  var rafAlive=false;
-  requestAnimationFrame(function(){ rafAlive=true; });
-  deadRaf=setTimeout(function(){
-    if(!rafAlive){ finished=true; maybeReveal(); }
-  },5000);
-})();
-
 /* ══ CLOCK ══ */
 function tick(){
   const t=new Date().toLocaleTimeString('en-IN',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
