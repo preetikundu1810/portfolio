@@ -75,7 +75,7 @@ body{background:#faf6f0;color:#1a1714;font-family:'DM Sans',sans-serif;font-size
 /* In train mode the handoff is a crossfade driven by scroll, not a slide, so
    .hide must not move the loader — the driver owns its opacity instead. */
 #loader.tr-mode.hide{animation:none}
-#loader.tr-mode{transition:none;pointer-events:auto}   /* swallow clicks while up */
+#loader.tr-mode{transition:none;pointer-events:auto;will-change:transform}   /* swallow clicks while up */
 @keyframes curtainUp{0%{transform:translateY(0)}100%{transform:translateY(-100%)}}
 /* ── phones skip the carriage ──
    It is built around a cursor and a long scroll. Narrow screens get the
@@ -3203,9 +3203,9 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
     OY=(H-1000*k)/2;
     INT.a=k*(790-INT.s0*923)-INT.s0*OY;
     INT.b=(OY+410*k)*(1-INT.s1);
-    /* the last stretch grows the window until the line on it fills about four
-       fifths of the screen, and never past the edges */
-    IS=clamp(0.82*W/(560*INT.s1*k),1.1,1.7);
+    /* the last stretch grows the window a little more; the line on it never
+       reaches the edges of the screen */
+    IS=clamp(0.82*W/(560*INT.s1*k),1.1,1.4);
     /* ---- the still pictures ---- */
     BASE=(window.devicePixelRatio||1)>=1.5?1:1.5;
     plate.style.width=(2189*k*BASE).toFixed(1)+'px'; plate.style.height=(1094*k*BASE).toFixed(1)+'px';
@@ -3259,11 +3259,11 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
     /* The approach: platform, through the doorway, inside. It answers the first
        pixel of scroll, is quickest in the middle and overlaps the walk to the
        window, so there is no point where the movement halts and starts again. */
-    var t=clamp(p/0.72,0,1), e=0.5*t+0.5*t*t*(3-2*t);
+    var t=clamp(p/0.62,0,1), e=0.5*t+0.5*t*t*(3-2*t);
     var es=Math.pow(EXT_MAX,e);                 /* a constant walking pace */
     var fade=clamp((e-0.92)/0.07,0,1);          /* solid until the frame has slid off screen */
     /* The walk up to the window */
-    var f=clamp((p-0.42)/0.58,0,1), is=Math.pow(IS,f*f*(3-2*f));
+    var f=clamp((p-0.34)/0.46,0,1), is=Math.pow(IS,f*f*(3-2*f));
 
     if(fade>=1){ if(ext.style.visibility!=='hidden') ext.style.visibility='hidden'; }
     else{
@@ -3289,23 +3289,19 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
     setOp(scrim,'s',clamp(0.12*(1-e*1.4),0,1));
     cam.style.transform='translate3d('+(lx*0.7).toFixed(3)+'%,'+(ly*0.5).toFixed(3)+'%,0)';
     setOp(hint,'h',clamp(1-p*9,0,1));
-    /* the line appears once you are inside, and then stays until the portfolio
-       has taken over. Never fade it out on scroll. */
-    if(!leaving) setOp(cap,'c',clamp((e-0.3)/0.2,0,1));
-    if(p>0.6) begin();               /* the portfolio gets ready, still out of sight */
-    if(p>=0.985&&target>=p) leave();
+    /* the line appears as soon as its window is clear of the door */
+    setOp(cap,'c',clamp((e-0.3)/0.2,0,1));
+    if(p>0.45) begin();              /* the portfolio gets ready, still out of sight */
+    /* The end is an ordinary scroll: the whole train scene, line included, slides
+       up and out of view and the portfolio is there underneath. It starts the
+       moment you are through the door, so there is never a stretch with only the
+       line on screen, and nothing fades, so any stopping point looks finished. */
+    var c=clamp((p-0.58)/0.42,0,1),
+        up=c<0.2?c*c*2.5/0.9:(c-0.1)/0.9;
+    loader.style.transform=up>0?'translate3d(0,'+(-up*100).toFixed(3)+'%,0)':'';
+    if(up>=0.998&&target>=p){ finished=true; reveal(); return; }
     /* draw again only while still easing to where the scroll has got to */
     if(p!==target||Math.abs(mx-lx)>0.002||Math.abs(my-ly)>0.002) schedule();
-  }
-  /* At the window the train dissolves into the portfolio in one short fade. It is
-     timed, not scrolled, so nobody can stop with two half faded texts on screen.
-     Nothing moves while it plays. */
-  var leaving=false;
-  function leave(){
-    if(leaving) return; leaving=true;
-    if(cap){ cap.style.transition='opacity .26s ease-out'; cap.style.opacity='0'; }
-    loader.style.transition='opacity .5s ease-in-out .1s'; loader.style.opacity='0';
-    setTimeout(function(){ finished=true; reveal(); },620);
   }
   /* Scroll input is the only thing that ever moves the target. */
   var EASE=70;                   /* ms, applied twice */
@@ -3313,7 +3309,7 @@ footer{background:#1a1714;padding:64px 72px 40px;position:relative;z-index:1}
   var mid=0;
   var lastT=0, dead=null;
   function advance(d){
-    if(!d||revealed||leaving) return;
+    if(!d||revealed) return;
     target=clamp(target+d,0,1);
     /* the last resort: scrolled, yet nothing has been drawn for two seconds */
     if(!dead){ var t0=lastT; dead=setTimeout(function(){
